@@ -23,6 +23,36 @@
   A.writeMenu = (l) => { let g = ""; return (l || []).map((x) => { const h = x.g && x.g !== g ? x.g + ":\n" : ""; g = x.g; return h + x.n + (x.p == null ? "" : " " + x.p); }).join("\n"); };
   A.listSum = (menu, picked) => { let n = 0, sum = 0, open = false; const l = []; for (const x of menu) { const q = picked[x.n]; if (!(q > 0)) continue; n += q; if (x.p == null) open = true; else sum += q * x.p; l.push({ n: x.n, q, p: x.p }); } return { l, n, sum, open }; };
   A.findShops = (list, kind, q) => { const w = String(q || "").toLowerCase().split(/\s+/).filter(Boolean); return list.filter((s) => !kind || s.kind === kind).map((s) => { const head = `${s.name} ${s.place} ${(A.SHOP[s.kind] || [""])[0]} ${s.note}`.toLowerCase(), hits = w.length ? s.menu.filter((x) => w.every((v) => `${x.n} ${x.g}`.toLowerCase().includes(v))) : []; return !w.length || hits.length || w.every((v) => head.includes(v)) ? { s, hits } : null; }).filter(Boolean); };
+  // A long food menu, put in order: similar things together under the same names in every shop, sizes of one thing on one row.
+  // The first line that fits decides. [key, name, test of the thing's name, test of the shop's own heading]
+  A.DISHES = [["extra", "Extras", /^extra |topping/i], ["rice", "Rice, biryani, thali", /rice|chawal|biryani|thali/i], ["snack", "Snacks and starters", /bread roll|pakora|pakoda|samos|potato|fries|chaap|kabab|triangle|manchurian|bun tikki/i, /starter/i], ["burger", "Burgers and sandwiches", /burger|sandwich|toast|pav bhaji|^bun (makkhan|cream)/i], ["roll", "Rolls", /\broll$/i], ["noodles", "Noodles and thuppa", /noodle|chowmein|thupp?a/i], ["momo", "Momo", /momo/i], ["maggi", "Maggi and pasta", /maggi|pasta/i], ["soup", "Soup", /soup/i], ["egg", "Omelettes and eggs", /omelette|(full|half) fry|^egg bhuj/i], ["roti", "Roti and paratha", /paratha|roti|naan/i], ["cold", "Shakes and cold drinks", /shake|mojito|lassi|shikanji|jal jeera|cold coffee|juice/i], ["tea", "Tea and coffee", /\btea\b|chai|coffee/i], ["chicken", "Chicken and mutton", /chicken|mutton/i], ["paneer", "Paneer", /paneer/i], ["dal", "Dal, sabzi, raita", /dal\b|daal|aloo|curry|masala|raita|mix veg|soya|chana|rajma/i, /sab[jz]i|da+l|curry/i]];
+  A.DISHORDER = ["snack", "momo", "noodles", "roll", "maggi", "burger", "rice", "paneer", "chicken", "dal", "roti", "egg", "soup", "tea", "cold", "extra"];
+  A.dishKind = (x) => { const w = x.n.replace(/, (quarter|half|full)$/i, ""), d = A.DISHES.find(([, , n, g]) => (g && g.test(x.g)) || n.test(w)); return d ? d[0] : ""; };
+  A.dishName = (k) => (A.DISHES.find((d) => d[0] === k) || ["", k])[1];
+  // "n" meat, "e" egg, "v" surely without both; "" when the name does not say it: such a thing is never called veg.
+  A.dishSign = (x, kind = A.dishKind(x)) => { const n = x.n; return /non.?veg|chicken|mutton|fish|keema/i.test(n) ? "n" : /\begg|omelette|(full|half) fry/i.test(n) ? "e" : /veg|paneer|mushroom|aloo|potato|corn|chaap|soya|samos|pakoda|pakora|gobhi|mooli|pyaaz|fries|hara bhara|maggi|makkhan$/i.test(n) || /^veg\b/i.test(x.g) || ["tea", "cold", "dal", "roti", "paneer"].includes(kind) || (kind === "rice" && /plain|jeera|rajma|chole|da+l|matar/i.test(n)) || (kind === "soup" && /tomato/i.test(n)) ? "v" : ""; };
+  const SIZE = /^(.*?)(?:, (quarter|half|full|\d+ ?(?:gm|kg|g|ml))| \((\d+ egg)\))$/i, cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  A.menuOf = (s) => {
+    const food = s.kind === "food", m = new Map();
+    s.menu.forEach((x, i) => {
+      const k = food ? A.dishKind(x) || x.g || "More" : x.g || "", z = food && SIZE.exec(x.n), n = z ? z[1] : x.n, one = { i, size: z ? cap(z[2] || z[3]) : "", p: x.p }; if (!m.has(k)) m.set(k, new Map()); const g = m.get(k), old = g.get(n.toLowerCase());
+      if (old && z) old.sizes.push(one); else g.set(old ? n.toLowerCase() + i : n.toLowerCase(), { n, sign: food ? A.dishSign({ ...x, n }, k) : "", sizes: [one] });
+    });
+    const at = (k) => { const i = A.DISHORDER.indexOf(k); return i < 0 ? 50 : i; }, low = (d) => Math.min(...d.sizes.map((z) => (z.p == null ? 1e6 : z.p))), rank = { v: 0, "": 1, e: 2, n: 3 };
+    const l = [...m].map(([k, g]) => { const items = [...g.values()]; for (const d of items) if (d.sizes.length === 1 && d.sizes[0].size && /egg$/i.test(d.sizes[0].size)) { d.n += ` (${d.sizes[0].size})`; d.sizes[0].size = ""; } if (food) items.sort((a, b) => rank[a.sign] - rank[b.sign] || low(a) - low(b)); const from = Math.min(...items.map(low)); return { k, name: food ? A.dishName(k) : k, items, from: from < 1e6 ? from : null }; });
+    return food ? l.sort((a, b) => at(a.k) - at(b.k)) : l;
+  };
+  // The same thing is written in many ways: "Kadhai Paneer", "Kadai Paneer"; "Curry Chicken", "Chicken Curry".
+  const SAME = [[/kadhai/g, "kadai"], [/haandi/g, "handi"], [/kaali/g, "kali"], [/daal/g, "dal"], [/bhujiya/g, "bhujia"], [/samose/g, "samosa"], [/\bchai\b/g, "tea"], [/^plain (?=maggi$)/, ""], [/^hot (?=coffee$)/, ""]];
+  A.sameDish = (n) => SAME.reduce((t, [a, b]) => t.replace(a, b), n.toLowerCase().replace(/[^a-z0-9 ]/g, "")).split(/\s+/).filter(Boolean).sort().join(" ");
+  // One kind of food in all shops: first what more than one shop makes, side by side, then the rest shop by shop.
+  A.dishAcross = (shops, k, sign = "") => {
+    const by = new Map(), rest = [];
+    for (const s of shops) { const g = s.kind === "food" && A.menuOf(s).find((x) => x.k === k); if (g) for (const d of g.items) if (!sign || d.sign === sign) { const c = A.sameDish(d.n); if (!by.has(c)) by.set(c, []); by.get(c).push({ s, d }); } }
+    const both = []; for (const l of by.values()) { if (new Set(l.map((x) => x.s.id)).size > 1) both.push(l); else for (const x of l) { let r = rest.find((q) => q.s === x.s); if (!r) rest.push((r = { s: x.s, items: [] })); r.items.push(x.d); } }
+    return { both: both.sort((a, b) => b.length - a.length), rest };
+  };
+  A.sizeText = (d) => d.sizes.map((z) => (z.p == null ? "ask" : A.money(z.p))).join(" / ");
   A.orderNo = (id) => "PC-" + String(id).replace(/[^0-9a-f]/gi, "").slice(0, 5).toUpperCase();
   A.orderText = (o, who) => [`Order ${A.orderNo(o.id)} for ${o.name}`, ...o.l.map((x) => `${x.q} x ${x.n}${x.p == null ? "" : " = " + A.money(x.q * x.p)}`), o.sum ? `Total: about ${A.money(o.sum)}${o.open ? " and more" : ""}` : "", who ? "Name: " + who : "", "Made on Pantnagar Campus"].filter(Boolean).join("\n");
   // What a shop is told: only counts, and money only when students said that they bought.
@@ -44,12 +74,17 @@
     const telOf = (s) => "tel:" + (s.phone.length === 10 ? "+91" + s.phone : s.phone), called = (s) => { if (!s.live) return; count(s.id, "call"); if (!get("shop-ask", null)) put("shop-ask", { shop: s.id, name: s.name, sum: 0, at: Date.now() }); };
     const dayOf = (t) => new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
+    const SIGN = { v: ["Veg", "Without meat and egg"], e: ["Egg", "With egg"], n: ["Non-veg", "With meat"] }, dot = (k) => (SIGN[k] ? `<i class="sign ${k}" role="img" aria-label="${SIGN[k][0]}"></i>` : ""), signs = (has) => { const l = ["v", "e", "n"].filter(has); return l.length > 1 ? `<div class="pills" role="group" aria-label="Show"><button type="button" data-sign="" aria-pressed="true">All</button>${l.map((k) => `<button type="button" data-sign="${k}" aria-pressed="false">${dot(k)}${SIGN[k][0]}</button>`).join("")}</div>` : ""; };
+    let jump = null;   // which group to open when a shop is reached from a kind of food
+
     S.shops = async () => {
       if (!live()) { location.replace("#market"); return; }
       const at = here(), st = S.shops.st || (S.shops.st = { kind: "", q: "" });
-      page("Shops", `${A.marketTabs("shops")}<label class="seekbar">${A.glyph("seek")}<input type="search" data-q placeholder="Samosa, notebook, a shop" aria-label="Search all shops" autocomplete="off" value="${esc(st.q)}"></label><div data-kinds></div><div data-list aria-live="polite"><p class="dim">Loading…</p></div>${may() ? '<div class="acts"><a class="btn" href="#shopedit/new">Add a shop</a><a class="btn" href="#shopnums">Numbers</a></div>' : ""}`); A.bindMarketTabs();
+      page("Shops", `${A.marketTabs("shops")}<label class="seekbar">${A.glyph("seek")}<input type="search" data-q placeholder="Samosa, notebook, a shop" aria-label="Search all shops" autocomplete="off" value="${esc(st.q)}"></label><div data-kinds></div><div data-list aria-live="polite"><p class="dim">Loading…</p></div><div data-foods></div>${may() ? '<div class="acts"><a class="btn" href="#shopedit/new">Add a shop</a><a class="btn" href="#shopnums">Numbers</a></div>' : ""}`); A.bindMarketTabs();
       let l; try { l = await load(); } catch (e) { if (here() === at) failed($("[data-list]"), e, S.shops); return; } if (here() !== at) return;
       const draw = () => {
+        const foods = st.q ? [] : A.DISHORDER.filter((k) => k !== "extra").map((k) => { const g = l.filter((x) => x.live && x.kind === "food").map((x) => A.menuOf(x).find((y) => y.k === k)).filter(Boolean); return { k, n: g.length, from: Math.min(...g.map((y) => y.from ?? 1e6)) }; }).filter((x) => x.n);
+        $("[data-foods]").innerHTML = foods.length ? `<h2>What do you want to eat?</h2><div class="foods">${foods.map((x) => `<a href="#dish/${x.k}"><b>${esc(A.dishName(x.k))}</b><small>${x.n} ${x.n === 1 ? "shop" : "shops"}${x.from < 1e6 ? ", from " + A.money(x.from) : ""}</small></a>`).join("")}</div>` : "";
         const kinds = [...new Set(l.map((s) => s.kind))]; if (!kinds.includes(st.kind)) st.kind = "";
         $("[data-kinds]").innerHTML = kinds.length > 1 ? `<div class="pills" role="group" aria-label="Show">${[["", "All"], ...kinds.map((k) => [k, tone(k)[0]])].map(([k, t]) => `<button type="button" data-kind="${k}" aria-pressed="${st.kind === k}">${t}</button>`).join("")}</div>` : "";
         for (const b of app.querySelectorAll("[data-kind]")) b.onclick = () => { st.kind = b.dataset.kind; draw(); };
@@ -61,26 +96,51 @@
       $("[data-q]").oninput = (e) => { st.q = e.target.value; draw(); }; draw();
     };
 
+    // One kind of food in every shop, to compare.
+    S["dish/id"] = async (k) => {
+      if (!live()) { location.replace("#market"); return; } if (!A.DISHORDER.includes(k)) { location.replace("#shops"); return; }
+      const at = here(); page(A.dishName(k), '<div data-box><p class="dim">Loading…</p></div>', "#shops"); let l; try { l = (await load()).filter((s) => s.live); } catch (e) { if (here() === at) failed($("[data-box]"), e, () => S["dish/id"](k)); return; } if (here() !== at) return;
+      const seen = l.filter((s) => s.kind === "food").flatMap((s) => (A.menuOf(s).find((g) => g.k === k) || { items: [] }).items); let sign = "";
+      const go = (s, inner) => `<button type="button" data-shop="${s.id}">${inner}</button>`, short = (s) => esc(s.name.replace(/ (restaurant|and fast food).*$/i, ""));
+      $("[data-box]").innerHTML = `${signs((x) => seen.some((d) => d.sign === x))}<div data-list class="dishes"></div><p class="dim">Two prices: half and full. Tap a shop to order there.</p>`;
+      const draw = () => {
+        const { both, rest } = A.dishAcross(l, k, sign);
+        $("[data-list]").innerHTML = `${both.length ? `<h2>Compare</h2><ul class="cmp">${both.map((x) => `<li><span class="mid">${dot(x[0].d.sign)}<b>${esc(x[0].d.n)}</b></span>${x.map(({ s, d }) => go(s, `<span>${short(s)}</span><b>${A.sizeText(d)}</b>`)).join("")}</li>`).join("")}</ul>` : ""}${rest.length ? `<h2>${both.length ? "Only in one shop" : "In the shops"}</h2>${rest.map((r) => `<details${rest.length === 1 ? " open" : ""}><summary><span><b>${esc(r.s.name)}</b><small>${r.items.length} ${r.items.length === 1 ? "thing" : "things"}</small></span><i aria-hidden="true"></i></summary><ul class="cmp">${r.items.map((d) => `<li>${go(r.s, `<span>${dot(d.sign)}${esc(d.n)}</span><b>${A.sizeText(d)}</b>`)}</li>`).join("")}</ul></details>`).join("")}` : ""}` || "<p>Nothing like that here.</p>";
+      };
+      $("[data-list]").onclick = (e) => { const b = e.target.closest("[data-shop]"); if (b) { jump = { id: +b.dataset.shop, k }; location.hash = "#shop/" + b.dataset.shop; } };
+      for (const b of app.querySelectorAll("[data-sign]")) b.onclick = () => { sign = b.dataset.sign; for (const o of app.querySelectorAll("[data-sign]")) o.setAttribute("aria-pressed", o === b); draw(); }; draw();
+    };
+
     S["shop/id"] = async (id) => {
       if (!live()) { location.replace("#market"); return; }
       const at = here(); page("Shop", '<div data-box><p class="dim">Loading…</p></div>', "#shops");
       let s; try { s = (await load()).find((x) => x.id === +id) || (await load(true)).find((x) => x.id === +id); } catch (e) { if (here() === at) failed($("[data-box]"), e, () => S["shop/id"](id)); return; }
       if (here() !== at) return; if (!s) { page("Shop", "<p>This shop is not here any more.</p>", "#shops"); return; }
       if (s.live) count(s.id, "open");
-      const key = "shop-list-" + s.id, picked = get(key, {}), parts = [...new Set(s.menu.map((x) => x.g))];
-      const row = (x) => { const i = s.menu.indexOf(x), q = picked[x.n] || 0; return `<li><div class="row shopit" data-i="${i}"><span class="mid"><b>${esc(x.n)}</b><small>${x.p == null ? "Ask the price" : A.money(x.p)}</small></span><span class="qty">${q ? `<button type="button" data-less aria-label="One less ${esc(x.n)}">−</button><b>${q}</b>` : ""}<button type="button" data-more aria-label="Add ${esc(x.n)}">+</button></span></div></li>`; };
+      const key = "shop-list-" + s.id, picked = get(key, {}), groups = A.menuOf(s), all1 = groups.flatMap((g) => g.items), small = all1.length <= 14, want = jump && jump.id === s.id ? jump.k : ""; jump = null; let sign = "";
+      const has = (k) => all1.some((d) => d.sign === k), dishRow = (d) => `<li class="dish" data-d="${d.sizes[0].i}"><span class="mid">${dot(d.sign)}<b>${esc(d.n)}</b></span><span class="sizes">${d.sizes.map((z) => { const x = s.menu[z.i], q = picked[x.n] || 0; return `<button type="button" data-add="${z.i}" class="${q ? "on" : ""}" aria-label="Add ${esc(x.n)}, ${z.p == null ? "ask the price" : A.money(z.p)}">${z.size ? `<small>${esc(z.size)}</small>` : ""}<b>${z.p == null ? "Ask" : A.money(z.p)}</b></button>`; }).join("")}</span>${d.sizes.filter((z) => picked[s.menu[z.i].n]).map((z) => { const x = s.menu[z.i]; return `<span class="took"><span>${esc(z.size || "In your order")}</span><span class="qty"><button type="button" data-less="${z.i}" aria-label="One less ${esc(x.n)}">−</button><b>${picked[x.n]}</b><button type="button" data-more="${z.i}" aria-label="One more ${esc(x.n)}">+</button></span></span>`; }).join("")}</li>`;
       page(s.name, `<p class="shophead">${[tone(s.kind)[0], s.place, s.hours].filter(Boolean).map(esc).join(", ")}</p>${s.live ? "" : '<div class="note"><b>Not shown yet.</b> Only the team sees this page.</div>'}${s.photo ? `<img class="shoppic" src="${esc(C.shopPic(s.photo))}" alt="${esc(s.name)}">` : ""}${s.note ? `<p>${esc(s.note)}</p>` : ""}
-        <div class="acts">${s.lat ? '<button class="btn" data-map>On the map</button><a class="btn" href="../#shop=' + s.id + '">See it in 3D</a>' : ""}<button class="btn" data-share>Share</button>${may() ? `<a class="btn" href="#shopedit/${s.id}">Change</a><a class="btn" href="#shopnums/${s.id}">Numbers</a>` : ""}</div>
-        ${s.menu.length > 12 ? `<label class="seekbar">${A.glyph("seek")}<input type="search" data-q placeholder="Search this shop" aria-label="Search this shop" autocomplete="off"></label>` : ""}<div data-menu></div>${s.menu.length ? `<p class="dim">Prices written down on ${dayOf(s.updated_at)}. The shop may have changed them.</p>` : '<p>Its menu is not written down yet. Call and ask.</p>'}<div class="buybar" data-bar></div>`, "#shops");
-      const q = $("[data-q]"), menu = () => { const w = q ? q.value.trim().toLowerCase() : ""; $("[data-menu]").innerHTML = parts.map((g) => { const l = s.menu.filter((x) => x.g === g && (!w || `${x.n} ${x.g}`.toLowerCase().includes(w))); return l.length ? `${g ? `<h2>${esc(g)}</h2>` : ""}${ul(l.map(row).join(""))}` : ""; }).join("") || (s.menu.length ? "<p>Not on the menu.</p>" : ""); };
-      const bar = () => { const r = A.listSum(s.menu, picked), last = get("shop-order-" + s.id, null); $("[data-bar]").innerHTML = r.n ? `<button class="btn main" data-make>Make the order${r.sum ? ", " + A.money(r.sum) : ""}</button>` : last ? `<a class="btn main" href="#shoporder/${s.id}">See your order</a>` : s.phone ? '<button class="btn main" data-ring>Call the shop</button>' : ""; const m = $("[data-make]"), c = $("[data-ring]"); if (m) m.onclick = make; if (c) c.onclick = () => { called(s); location.href = telOf(s); }; };
+        <div class="pills">${s.lat ? '<button type="button" data-map>Map</button><a href="../#shop=' + s.id + '">3D</a>' : ""}<button type="button" data-share>Share</button>${may() ? `<a href="#shopedit/${s.id}">Change</a><a href="#shopnums/${s.id}">Numbers</a>` : ""}</div>
+        ${s.menu.length > 12 && !small ? `<label class="seekbar">${A.glyph("seek")}<input type="search" data-q placeholder="Search this shop" aria-label="Search this shop" autocomplete="off"></label>` : ""}${signs(has)}<div data-menu class="dishes"></div>${s.menu.length ? `<p class="dim">Prices written down on ${dayOf(s.updated_at)}. The shop may have changed them.</p>` : '<p>Its menu is not written down yet. Call and ask.</p>'}<div class="buybar" data-bar></div>`, "#shops");
+      const q = $("[data-q]"), menu = () => {
+        const w = q ? q.value.trim().toLowerCase().split(/\s+/).filter(Boolean) : [], l = groups.map((g) => ({ ...g, items: g.items.filter((d) => (!sign || d.sign === sign) && w.every((v) => `${d.n} ${g.name}`.toLowerCase().includes(v))) })).filter((g) => g.items.length);
+        $("[data-menu]").innerHTML = l.map((g) => { const body = `<ul>${g.items.map(dishRow).join("")}</ul>`, mine = g.items.reduce((n, d) => n + d.sizes.reduce((m, z) => m + (picked[s.menu[z.i].n] || 0), 0), 0); return small || !g.name ? body : `<details data-g="${esc(g.k)}"${w.length || l.length === 1 || g.k === want ? " open" : ""}><summary><span><b>${esc(g.name)}</b><small>${g.items.length} ${g.items.length === 1 ? "thing" : "things"}${g.from == null ? "" : ", from " + A.money(g.from)}</small></span><em data-mine>${mine || ""}</em><i aria-hidden="true"></i></summary>${body}</details>`; }).join("") || (s.menu.length ? "<p>Not on the menu.</p>" : "");
+        // One group open at a time, and its name stays in sight.
+        for (const d of app.querySelectorAll("[data-menu] summary")) d.onclick = () => { const me = d.parentElement; if (me.open) return; const t = d.getBoundingClientRect().top; for (const o of app.querySelectorAll("[data-menu] details[open]")) if (o !== me) o.open = false; scrollBy(0, d.getBoundingClientRect().top - t); };
+      };
+      const bar = () => { const r = A.listSum(s.menu, picked), last = get("shop-order-" + s.id, null); $("[data-bar]").innerHTML = r.n ? `<button class="btn main" data-make>Make the order${r.sum ? ", " + A.money(r.sum) : ""}<small>${r.n} ${r.n === 1 ? "thing" : "things"}</small></button>` : last ? `<a class="btn main" href="#shoporder/${s.id}">See your order</a>` : s.phone ? '<button class="btn main" data-ring>Call the shop</button>' : ""; const m = $("[data-make]"), c = $("[data-ring]"); if (m) m.onclick = make; if (c) c.onclick = () => { called(s); location.href = telOf(s); }; };
       const make = () => {
         const r = A.listSum(s.menu, picked), old = get("shop-order-" + s.id, null), o = { id: old && !old.called && Date.now() - old.at < 36e5 ? old.id : newId(), shop: s.id, name: s.name, l: r.l, sum: r.sum, open: r.open, at: Date.now() };
         put("shop-order-" + s.id, o); if (s.live) { count(s.id, "order", r.l.map(({ n, q: k }) => ({ n, q: k })), o.id); put("shop-ask", { shop: s.id, name: s.name, sum: r.sum, at: Date.now() }); }
         for (const k of Object.keys(picked)) delete picked[k]; put(key, picked); location.hash = "#shoporder/" + s.id;
       };
-      $("[data-menu]").onclick = (e) => { const b = e.target.closest("button"), li = e.target.closest("[data-i]"); if (!b || !li) return; const x = s.menu[+li.dataset.i], n = Math.max(0, Math.min(99, (picked[x.n] || 0) + ("more" in b.dataset ? 1 : -1))); if (n) picked[x.n] = n; else delete picked[x.n]; put(key, picked); li.parentElement.outerHTML = row(x); const f = $(`[data-i="${li.dataset.i}"] [data-more]`); if (f) f.focus({ preventScroll: true }); bar(); };
-      if (q) q.oninput = menu; menu(); bar();
+      $("[data-menu]").onclick = (e) => {
+        const b = e.target.closest("button"), li = e.target.closest("[data-d]"); if (!b || !li) return; const i = +(b.dataset.add ?? b.dataset.more ?? b.dataset.less), x = s.menu[i], n = Math.max(0, Math.min(99, (picked[x.n] || 0) + (b.dataset.less == null ? 1 : -1))); if (n) picked[x.n] = n; else delete picked[x.n]; put(key, picked);
+        const d = all1.find((y) => y.sizes[0].i === +li.dataset.d), box = li.closest("details"); li.outerHTML = dishRow(d); const f = $(`[data-d="${li.dataset.d}"] ${b.dataset.less != null && n ? `[data-less="${i}"]` : b.dataset.more != null ? `[data-more="${i}"]` : `[data-add="${i}"]`}`); if (f) f.focus({ preventScroll: true });
+        if (box) { const g = groups.find((y) => y.k === box.dataset.g), t = g.items.reduce((m, y) => m + y.sizes.reduce((o, z) => o + (picked[s.menu[z.i].n] || 0), 0), 0); box.querySelector("[data-mine]").textContent = t || ""; } bar();
+      };
+      for (const b of app.querySelectorAll("[data-sign]")) b.onclick = () => { sign = b.dataset.sign; for (const o of app.querySelectorAll("[data-sign]")) o.setAttribute("aria-pressed", o === b); menu(); };
+      if (q) q.oninput = menu; menu(); bar(); if (want) { const o = $(`[data-g="${want}"]`); if (o) setTimeout(() => o.scrollIntoView({ block: "start" }), 60); }
       const m = $("[data-map]"); if (m) m.onclick = () => openMap({ choose: false, pins: [{ place: { lat: s.lat, lng: s.lng }, name: s.name }] });
       $("[data-share]").onclick = () => share(s.name, `${s.name}, ${s.place || "Pantnagar"}: menu and prices on Pantnagar Campus ${location.href.split("#")[0]}#shop/${s.id}`);
     };

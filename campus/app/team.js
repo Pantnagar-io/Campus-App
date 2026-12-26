@@ -27,6 +27,34 @@
       d.onclick = (e) => { if (e.target.closest("a, button")) d.close(); }; d.onclose = () => { d.remove(); C.teamTold().catch(() => {}); if (me) me.told = true; }; document.body.append(d); d.showModal();
     };
 
+    // --- One conversation between a person and the whole team. `who` is empty for the person; an admin opens somebody else's. ---
+    const teamChat = async (who) => {
+      const at = here(), team = !!who, KEY = "pantnagar-app:v1:draft-team" + (who || ""); let sig = "", first = true;
+      page(team ? "Team chat" : "Message the team", `<div class="talk rich two" data-talk aria-live="polite"><p class="dim">Loading…</p></div><div class="bye"><p class="err" role="alert"></p><form class="say"><div class="sbox"><div class="sline"><textarea name="text" rows="1" maxlength="1000" aria-label="Message" placeholder="${team ? "Answer as the team" : "Write to the team"}"></textarea></div></div><button class="btn main go2" aria-label="Send">${A.UI.send}</button></form></div>`, team ? "#teaminbox" : "#chats"); app.classList.add("chatting"); if (A.putLook) A.putLook(app, "team");
+      const f = $("form.say"), t = f.elements.text; try { t.value = localStorage.getItem(KEY) || ""; } catch { /* no draft */ } t.oninput = () => { try { localStorage.setItem(KEY, t.value); } catch { /* not kept */ } };
+      const pull = async (force) => {
+        let r; try { r = await C.teamThread(who || null); } catch (e) { if (here() === at && first) failed($("[data-talk]"), e, () => { first = true; pull(true); }); return; } if (here() !== at) return;
+        const now = JSON.stringify(r); if (!force && now === sig) return; sig = now; let day = ""; const l = (r && r.list) || [], last = [...l].reverse().find((m) => m.mine);
+        if (team && r) { const h = $("h1"); if (h) h.textContent = r.name; }
+        $("[data-talk]").innerHTML = `<p class="hello">${team ? `<b>${esc(r ? r.name : "")}</b><br>${esc(r ? r.line : "")}<br>They see "The team". The team sees who of you wrote.` : "<b>Tell us anything</b><br>A problem, an idea, something you want in the app. The people who run the app read this and answer here."}</p>${l.map((m) => { const d = A.dayName(m.at), x = d !== day ? `<p class="day"><span>${d}</span></p>` : ""; day = d; return `${x}<div class="m first last${m.mine ? " me" : ""}"><div class="bw"><div class="b${m.mine ? " me" : ""}">${m.by ? `<b class="nm">${esc(m.by)}</b>` : !m.mine && !team ? '<b class="nm">The team</b>' : ""}<span class="tx">${A.chatText ? A.chatText(esc(m.body)) : esc(m.body)}</span><small class="mt">${A.hm(m.at)}</small></div></div></div>${last && m.id === last.id ? `<p class="nots ok">${m.seen ? "Seen" : "Sent"}</p>` : ""}`; }).join("")}`; first = false; scrollTo(0, document.body.scrollHeight);
+      };
+      let once = ""; f.onsubmit = async (e) => { e.preventDefault(); const body = A.text(t.value, 1000), b = f.querySelector("button"); if (!body || b.disabled) return; const risk = A.risky && A.risky(body, false); if (risk && A.pause && !(await A.pause(risk))) return; b.disabled = true; $(".err").textContent = ""; once = once || (crypto.randomUUID ? crypto.randomUUID() : null); try { await C.teamSay(who || null, body, once); once = ""; t.value = ""; t.oninput(); await pull(true); } catch (x) { if (here() === at) $(".err").textContent = C.say(x); } b.disabled = false; };
+      await pull(true); const iv = setInterval(() => { if (here() !== at) { clearInterval(iv); return; } if (!document.hidden) pull(); }, 8000);
+    };
+    S.teamchat = () => { if (!live()) { location.replace("#home"); return; } teamChat(""); };
+    S["teamchat/id"] = (id) => { if (!live() || !C.profile.admin || !C.isId(id)) { location.replace("#teamchat"); return; } teamChat(id); };
+    S.teaminbox = () => {
+      if (!live() || !C.profile.admin) { location.replace("#home"); return; }
+      load("Team inbox", "#dashboard", () => C.teamInbox(), (l) => {
+        $("[data-box]").innerHTML = `<p class="dim">All of you read and answer here as one team. To write to somebody first, search for them.</p><label class="seekbar">${A.glyph("seek")}<input type="search" data-q placeholder="Find a person" aria-label="Find a person" autocomplete="off"></label><div data-list></div>`; const at = here(); let run = 0;
+        const row = (p, sub, end = "") => `<li><a class="hit chatrow${end ? " new" : ""}" href="#teamchat/${p.person || p.id}">${A.face(p.name, "t", p.icon)}<span class="mid"><b>${esc(p.name)}</b><small class="one">${sub}</small></span>${end || '<span class="go" aria-hidden="true">›</span>'}</a></li>`;
+        const draw = async () => { const q = $("[data-q]").value.trim(), n = ++run; if (!q) { $("[data-list]").innerHTML = l.length ? ul(l.map((x) => row(x, `${x.from_team ? esc(x.by_name || "Team") + ": " : ""}${esc(x.body)}`, x.unread > 0 ? `<b class="count">${x.unread}</b>` : "")).join("")) : "<p>Nobody has written yet.</p>"; return; } try { const r = await C.teamFind(q); if (n === run && here() === at) $("[data-list]").innerHTML = r.length ? ul(r.map((x) => row(x, esc(x.line || ""))).join("")) : "<p>Nobody by that name.</p>"; } catch (e) { if (n === run && here() === at) $("[data-list]").innerHTML = `<p class="err">${esc(C.say(e))}</p>`; } };
+        $("[data-q]").oninput = draw; draw();
+      }, S.teaminbox);
+    };
+    // The first rows of Messages.
+    A.teamRows = async (el) => { let r; try { r = await C.teamRow(); } catch { return; } if (!r || !el || !el.isConnected) return; const row = (h, t, s, n) => `<li><a class="hit chatrow${n ? " new" : ""}" href="${h}"><span class="found t-g">${icon("group")}</span><span class="mid"><b>${t}</b><small class="one">${esc(s)}</small></span>${n ? `<span class="end"><b class="count">${n}</b></span>` : ""}</a></li>`; el.innerHTML = ul((r.waiting != null ? row("#teaminbox", "Team inbox", r.waiting ? "Waiting for an answer" : "What people write to all of you", r.waiting) : "") + row("#teamchat", "Message the team", r.last || "A problem, an idea, anything you want", r.n)); };
+
     const boxes = (on) => Object.entries(A.POWERS).map(([k, [t, s]]) => `<label class="latt"><input type="checkbox" name="${k}"${on.includes(k) ? " checked" : ""}><span><b>${t}</b><small>${s}</small></span></label>`).join("");
     const picked = (f) => Object.keys(A.POWERS).filter((k) => f.elements[k].checked);
     S.team = () => {
