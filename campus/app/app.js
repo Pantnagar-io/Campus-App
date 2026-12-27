@@ -213,8 +213,8 @@
   S.campus = () => {
     const url = new URL("../", location.href.split("#")[0]).href;
     page("Campus in 3D", `<video class="clip" src="campus.mp4" poster="campus.jpg" autoplay muted loop playsinline></video>
-      ${ul([["Fly", "One finger moves, two fingers turn and zoom"], ["Walk", "Tap Street view, then a road"], ["Try an idea", "Place lights, trees or solar and see the cost"]].map(([a, b]) => `<li><div class="row"><span><b>${a}</b><small>${b}</small></span></div></li>`).join(""))}
-      <button class="btn main" data-send>Send the link to my laptop</button><p class="dim">It is made for a big screen. On a phone it is slower and uses about 3 MB.</p><a class="btn" href="../">Open on this phone</a>`);
+      ${ul([["fly", "Fly", "One finger turns, two fingers zoom"], ["walk", "Walk", "Start on the road near the library"], ["idea", "Try an idea", "Place lights, trees or solar and see the cost"]].map(([k, a, b]) => `<li><a class="row" href="../#${k}"><span><b>${a}</b><small>${b}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join(""))}
+      <button class="btn main" data-send>Send the link to my laptop</button><p class="dim">It works on this phone too, a little slower. It uses about 3 MB.</p>`);
     $("[data-send]").onclick = () => share("Pantnagar in 3D", "Pantnagar campus in 3D, open on a laptop: " + url);
   };
 

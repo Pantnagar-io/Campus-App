@@ -2162,6 +2162,7 @@ ${(B.extra || []).length ? `<tr class="cat"><td colspan="3">Other costs</td><td 
         } catch (e) { console.warn(e); toast("That link did not work. Ask for it to be sent again."); }
       })();
     }
+    if (location.hash === "#idea") setTimeout(() => $("mode-plan").click(), 0);
     // What plan-guide.js (the guided shell) needs.
     const api = {
       GOALS, LABEL, HELP, S, OV, svg, COL,

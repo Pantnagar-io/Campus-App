@@ -1134,7 +1134,7 @@
     return [x + dz * off, z - dx * off];
   }
   const svBtn = (a, b, on) => { $(a).setAttribute("aria-pressed", on); $(b).setAttribute("aria-pressed", !on); };
-  const hinted = { street: false, air: false };
+  const hinted = { street: false, air: false }, FINGERS = matchMedia("(pointer: coarse)").matches;
   // The nearest open spot to (x, z): where you stand if you click inside a building.
   function openSpot(x, z) {
     const ok = (px, pz) => inCB(px, pz) && !buildingAt(px, pz);
@@ -1161,8 +1161,20 @@
     svBtn("sv-follow", "sv-free", false);
     setMode("street");
     updateArrows();
-    if (!hinted.street) { hinted.street = true; toast("Walk with W A S D or the arrow keys · drag to look around · hold Shift to run"); }
+    if (!hinted.street) { hinted.street = true; toast(FINGERS ? "Hold the arrow to walk. Drag to look around" : "Walk with W A S D or the arrow keys · drag to look around · hold Shift to run"); }
     return true;
+  }
+  // Stand on the nearest wide road, looking along it; not where a tree from the satellite picture stands in the way.
+  function walkRoad(x, z) {
+    const near = []; for (let i = 0; i < NT; i++) { const a = [TR[i * 3], TR[i * 3 + 1]]; if (Math.hypot(a[0] - x, a[1] - z) < 900) near.push(a); }
+    let best = null, bd = Infinity;
+    GE.forEach((e, k) => {
+      if (!edgeOk[k] || D.roads[e[2]].w < 6 || edgeLen[k] < 70) return;
+      const ax = nx_(e[0]), az = nz_(e[0]), L = edgeLen[k], ux = (nx_(e[1]) - ax) / L, uz = (nz_(e[1]) - az) / L, px = ax + ux * 8, pz = az + uz * 8, d = Math.hypot(px - x, pz - z);
+      if (d > bd || d > 800 || buildingAt(px, pz) || near.some(([tx, tz]) => { const t = (tx - ax) * ux + (tz - az) * uz; return t > 0 && t < 70 && Math.abs((tx - ax) * uz - (tz - az) * ux) < 4; })) return;
+      bd = d; best = [px, pz, edgeHeading(k, e[0])];
+    });
+    if (best) enterStreet(...best); else enterStreet(x, z);
   }
   let panelBeforeStreet = null;
   function setMode(m) {
@@ -2111,10 +2123,12 @@
   updateLods();
   requestAnimationFrame(frame);
   $("loading").classList.add("done");
-  if (!/street=|plan=/.test(location.hash)) setTimeout(() => { if (mode === "aerial" && !hinted.air) { hinted.air = true; toast("Tip: fly around with W A S D or the arrow keys · Q and E turn · Shift for speed"); } }, 1800);
+  if (!/street=|plan=|^#(walk|idea)$/.test(location.hash)) setTimeout(() => { if (mode === "aerial" && !hinted.air) { hinted.air = true; toast(FINGERS ? "One finger turns, two fingers zoom" : "Tip: fly around with W A S D or the arrow keys · Q and E turn · Shift for speed"); } }, 1800);
   const m = location.hash.match(/street=(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?/);
   loadShops();
   if (m) enterStreet(+m[1], +m[2], m[3] !== undefined ? +m[3] : undefined);
+  // From the app: #walk stands on the road by the library, #fly goes close over the middle of the campus. #idea is opened by plan.js.
+  if (location.hash === "#walk") walkRoad(-620, -90); else if (location.hash === "#fly") flyTo({ tx: -600, tz: -100, dist: 900 });
   // #view=x,z,distance,heading,tilt opens the aerial view there (shareable links).
   const mv = location.hash.match(/view=(-?[\d.]+),(-?[\d.]+),([\d.]+)(?:,(-?[\d.]+))?(?:,([\d.]+))?/);
   if (mv && !m) {
