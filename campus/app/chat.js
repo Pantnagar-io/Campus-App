@@ -125,7 +125,7 @@
           if (edit) { const m = edit; if (body && body !== m.body) C.chatEdit(K, m.id, body).then(pull).catch((x) => toast(/too late/.test(x.message) ? "You can change a message for 15 minutes." : C.say(x))); t.value = ""; plain(); return; }
           const n = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
           if (pic) pics.set(n, pic); keep([...box(), { nonce: n, k: K, body, reply: reply && { id: reply.id, name: reply.mine ? "You" : reply.name || (data.name || ""), body: reply.body || "Photo" }, photo: !!pic, at: Date.now() }]);
-          pic = null; from = null; t.value = ""; t.oninput(); plain(); draw(true); A.flush(); };
+          pic = null; from = null; t.value = ""; t.oninput(); plain(); draw(true); A.flush(); if (!isG) A.moment("reply", String(data.name || "").split(" ")[0]); };
         top();
       };
       const top = () => { const x = $("[data-top]"); if (!x) return; x.hidden = !(reply || edit || pic); x.innerHTML = x.hidden ? "" : `${pic ? `<img src="${pic.url}" alt="">` : ""}<span><b>${edit ? "Change message" : reply ? (reply.mine ? "You" : esc(reply.name || data.name || "")) : "Photo"}</b>${reply || edit ? `<small>${esc(((reply || edit).body || "Photo").slice(0, 90))}</small>` : "<small>Add words, or just send</small>"}</span><button type="button" data-x aria-label="Cancel">${I('<path d="M7 7l10 10M17 7L7 17"/>')}</button>`; if (!x.hidden) x.querySelector("[data-x]").onclick = () => { if (edit) $("form.say").elements.text.value = ""; plain(); }; };

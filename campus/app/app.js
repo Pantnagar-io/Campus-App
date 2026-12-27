@@ -870,11 +870,26 @@
   const putCard = (box) => {
     let until = 0; try { until = +localStorage.getItem(LATER) || 0; } catch { /* storage is blocked */ }
     if (!box || !canInstall() || Date.now() < until) return;
-    box.innerHTML = `<section class="put"><div class="mini" aria-hidden="true">${"<i></i>".repeat(5)}<img src="logo-poster-192.png" alt=""><i></i><i></i></div><div><h2>Keep Pantnagar one tap away</h2><p>Full screen like any app. Exam dates open without internet. Your phone tells you when someone messages.</p><button class="btn main" data-install>Install the app</button><button class="plain" data-no>Later</button></div></section>`;
+    box.innerHTML = `<section class="put"><div class="mini" aria-hidden="true">${"<i></i>".repeat(5)}<img src="logo-poster-192.png" alt=""><i></i><i></i></div><div><h2>Know when someone messages you</h2><p>Install the app and turn on alerts. It opens full screen, and exam dates open without internet.</p><button class="btn main" data-install>Install the app</button><button class="plain" data-no>Later</button></div></section>`;
     $("[data-no]", box).onclick = () => { try { localStorage.setItem(LATER, String(Date.now() + 1728e5)); } catch { /* shown again next time */ } box.innerHTML = ""; }; bindInstall();
   };
   const bindInstall = () => { for (const b of document.querySelectorAll("[data-install]")) { b.hidden = !canInstall(); b.onclick = install; if (viaChrome) b.textContent = "Install with Chrome"; } };
   A.install = { bind: bindInstall };
+  // The moments (A.MOMENTS). In a browser: install. In the app with alerts off: turn them on. It waits until the person has
+  // stopped typing and no other window is open, for three minutes at most.
+  const MOMENT = "pantnagar-app:v1:moment"; let waits = 0;
+  A.moment = (k, name) => {
+    const M = A.MOMENTS[k], log = () => { try { return JSON.parse(localStorage.getItem(MOMENT)) || {}; } catch { return {}; } }, note = (said) => { try { localStorage.setItem(MOMENT, JSON.stringify(A.asked(log(), k, Date.now(), said))); } catch { /* storage is blocked */ } };
+    const kind = () => (!A.cloud.session ? "" : canInstall() ? "app" : installed() && M.alert && A.cloud.push.state() === "off" ? "alert" : "");
+    if (!M || waits || !kind() || !A.mayAsk(log(), k, Date.now())) return;
+    let n = 0, calm = 0; waits = setInterval(() => {
+      if (++n > 180 || !kind()) { clearInterval(waits); waits = 0; return; }
+      calm = document.hidden || document.querySelector("dialog[open]") || document.activeElement && document.activeElement.matches("input, textarea") ? 0 : calm + 1; if (calm < 3) return;
+      clearInterval(waits); waits = 0; const way = kind(), [t, x] = M[way](name && esc(String(name).slice(0, 40)));
+      note("shown"); const d = A.sheet(`<h2>${t}</h2><p>${x}</p><button class="btn main wide" data-yes>${way === "app" ? (viaChrome ? "Install with Chrome" : "Install the app") : "Turn on alerts"}</button><button class="btn wide" data-no>Not now</button>`);
+      $("[data-no]", d).onclick = () => { note("no"); d.close(); }; $("[data-yes]", d).onclick = (e) => { if (way === "app") { d.close(); install(); } else A.alertsOn(e.currentTarget, () => d.close()); };
+    }, 1000);
+  };
 
   // --- The bar at the bottom ------------------------------------------------------------------------------------
   const dock = document.getElementById("dock"), DOCK = [["home", "home", "Home"], ["learn", "study", "Study"], ["videos", "compass", "Explore"], ["market", "market", "Market"], ["groups", "people", "People"]];

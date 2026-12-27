@@ -485,3 +485,12 @@ test("the market poster has an end and names only real shops", () => {
   const art = A.marketArt([{ name: "Gupta", food: "momo" }, { name: "Shama" }]); assert.ok(art.includes(">Gupta<") && !art.includes("undefined") && !art.includes("NaN"));
   const m = (id, ...n) => ({ id, menu: n.map((x) => ({ n: x })) }); assert.equal(JSON.stringify(A.stallFoods([m(1, "Veg Momo", "Veg Noodle", "Egg Noodle"), m(2, "Fried Momo", "Hakka Noodle"), m(3, "Pen")])), '{"1":"noodles","2":"momo"}');
 });
+
+test("asking to install: at most once a day, a week's rest after Not now, and never after three", () => {
+  const D = 864e5, t = 1e12; assert.equal(A.mayAsk(null, "reply", t), true);
+  let l = A.asked({}, "reply", t, "shown"); assert.equal(A.mayAsk(l, "group", t + D / 2), false, "once a day"); assert.equal(A.mayAsk(l, "reply", t + D + 1), true);
+  l = A.asked(l, "reply", t, "no"); assert.equal(A.mayAsk(l, "reply", t + 3 * D), false); assert.equal(A.mayAsk(l, "order", t + 3 * D), true); assert.equal(A.mayAsk(l, "reply", t + 7 * D + 1), true);
+  l = A.asked(A.asked(l, "order", t, "no"), "group", t, "no"); assert.equal(A.mayAsk(l, "reply", t + 99 * D), false, "three times no is no");
+  for (const [k, m] of Object.entries(A.MOMENTS)) for (const f of Object.values(m)) for (const n of ["", "Asha"]) assert.doesNotMatch(f(n).join(" "), /undefined|ready|guide/, k);
+  assert.equal(A.MOMENTS.reply.app("Asha")[0], "Know when Asha replies"); assert.equal(A.MOMENTS.reply.app("")[0], "Know when they reply");
+});

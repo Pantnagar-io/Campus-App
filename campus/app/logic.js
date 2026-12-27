@@ -147,5 +147,15 @@
   // Only these groups are shown: hostels, classes (for alumni the class of their year) and one for the gym. The others are kept in the database, hidden.
   A.GYM_GROUP = "6e7a0000-0000-4000-8000-000000000001";
   A.keepGroup = (g) => ["hostel", "class", "batch"].includes(g.space_kind || g.kind) || String(g.id || g.key || "").replace(/^g\./, "") === A.GYM_GROUP;
+  // Installing and alerts are asked for at the moment they help, each with its own reason. Only what the app really does is promised:
+  // the phone is told about messages, posts in a group and notices; nothing tells it that an order is ready.
+  A.MOMENTS = {
+    reply: { app: (n) => [`Know when ${n || "they"} ${n ? "replies" : "reply"}`, "Install the app and turn on alerts. Your phone tells you when the answer comes."], alert: (n) => [`Know when ${n || "they"} ${n ? "replies" : "reply"}`, "Turn on alerts. Your phone tells you when the answer comes."] },
+    group: { app: (n) => [`Hear from ${n || "your group"}`, "Install the app and turn on alerts. Your phone tells you when someone writes there."], alert: (n) => [`Hear from ${n || "your group"}`, "Turn on alerts. Your phone tells you when someone writes there."] },
+    order: { app: () => ["Keep the shops one tap away", "Install the app. The menus and prices open from your home screen."] },
+  };
+  // May it be asked now? Never twice in a day; after "Not now" that moment rests a week; after three times "Not now" it is over.
+  A.mayAsk = (log, moment, now) => { const l = log || {}; return (l.no || 0) < 3 && now - (l.at || 0) > 864e5 && now > ((l.rest || {})[moment] || 0); };
+  A.asked = (log, moment, now, said) => { const l = log || {}; return { at: now, no: (l.no || 0) + (said === "no" ? 1 : 0), rest: { ...(l.rest || {}), ...(said === "no" ? { [moment]: now + 7 * 864e5 } : {}) } }; };
   A.goodScreen = (s) => /^[\w/.-]{1,90}$/.test(String(s || ""));
 })();

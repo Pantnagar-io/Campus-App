@@ -122,6 +122,7 @@
     // --- Notifications ----------------------------------------------------------------------------------------
     const NOIOS = "On iPhone, install the app first, then turn this on inside it.";
     const turnOn = async (b, after) => { b.disabled = true; try { const r = await C.push.on(); toast(r === "on" ? "Notifications are on" : r === "blocked" ? "Your phone is blocking them. Allow notifications for Pantnagar in the phone settings." : "Not turned on"); } catch (e) { toast(C.say(e)); } after(); };
+    A.alertsOn = turnOn;
     const sw = (box) => {
       if (!box) return;
       const st = C.push.state(), again = () => { if (box.isConnected) sw(box); };

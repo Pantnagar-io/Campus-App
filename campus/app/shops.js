@@ -184,7 +184,7 @@
         <button class="btn wide" data-change>Change the order</button>`, "#shop/" + id);
       const copy = async (b, text, done) => { try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement("textarea"); t.value = text; t.style.cssText = "position:fixed;opacity:0"; document.body.append(t); t.select(); const ok = document.execCommand("copy"); t.remove(); if (!ok) { A.sheet(`<h2>Copy this</h2><textarea rows="8" readonly>${esc(text)}</textarea>`); return; } } const was = b.textContent; b.textContent = done; setTimeout(() => { if (b.isConnected) b.textContent = was; }, 2500); };
       const c = $("[data-call]"), n = $("[data-num]"); if (c) c.onclick = () => { called(s); put("shop-order-" + id, { ...o, called: 1 }); }; if (n) n.onclick = () => copy(n, s.phone, "Number copied");
-      $("[data-copy]").onclick = (e) => copy(e.currentTarget, A.orderText(o, C.profile.name || ""), "Copied. Now paste it");
+      $("[data-copy]").onclick = (e) => { copy(e.currentTarget, A.orderText(o, C.profile.name || ""), "Copied. Now paste it"); A.moment("order"); };
       $("[data-change]").onclick = () => { put("shop-list-" + id, Object.fromEntries(o.l.map((x) => [x.n, x.q]))); location.hash = "#shop/" + id; };
     };
 
