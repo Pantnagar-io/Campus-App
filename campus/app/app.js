@@ -131,7 +131,7 @@
       <div class="acts"><button class="btn" data-invite>Invite friends</button>${A.cloud.session ? '<a class="btn" href="#feedback">Feedback</a>' : ""}<a class="btn" href="#more">Everything else</a></div>
       <p class="foot">Made by students. Not an official university service. The sun is drawn from the campus roads, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. <a href="mailto:teerthasrirathodbanoth@gmail.com?subject=Pantnagar%20Campus%20app%3A%20my%20idea">Suggest an idea</a></p>`;
     A.badge($("[data-unread2]")); if (inn) A.cloud.cardSweep(); if (inn) A.groupAsks($("[data-asks]")).then(() => A.teamHome($("[data-asks]")));
-    A.homeWeather(); A.shutters(); setTimeout(() => { if (location.hash === "#home" || !location.hash) { A.whatsNew(); A.askBought(); A.askId(); } }, 1400);
+    A.homeWeather(); A.shutters(); setTimeout(() => { if (location.hash === "#home" || !location.hash) { A.whatsNew(); A.askBought(); A.marketAd().finally(A.askId); } }, 1400);
     A.surveyCard($("[data-survey]")); A.homeGroups($("[data-people]")); A.talkCard($("[data-talk]")); A.countLine($("[data-count]")); A.pushCard($("[data-push]")); A.fresh($("[data-fresh]")); A.wantRows($("[data-wants]")); putCard($("[data-put]")); $("[data-invite]").onclick = invite;
   };
   // One box that looks through screens, official links, phone numbers, courses and the market.

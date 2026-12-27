@@ -57,6 +57,33 @@
   A.orderText = (o, who) => [`Order ${A.orderNo(o.id)} for ${o.name}`, ...o.l.map((x) => `${x.q} x ${x.n}${x.p == null ? "" : " = " + A.money(x.q * x.p)}`), o.sum ? `Total: about ${A.money(o.sum)}${o.open ? " and more" : ""}` : "", who ? "Name: " + who : "", "Made on Pantnagar Campus"].filter(Boolean).join("\n");
   // What a shop is told: only counts, and money only when students said that they bought.
   A.shopWords = (s, r, wanted, from, to) => [`${s.name} on Pantnagar Campus`, `${from} to ${to}`, "", `${r.orders} orders made and ${r.calls} calls, from ${r.callers} students`, `${r.seen} students opened your page`, +r.listed ? `The orders were worth about ${A.money(r.listed)} on your prices` : "", r.buys ? `${r.buys} of them told us they bought, for ${A.money(r.spent)}` : "", wanted.length ? "Most asked for: " + wanted.slice(0, 5).map((w) => w.name).join(", ") : "", "", "Orders are made in the app; the student then calls you. Each one has a number that starts with PC."].filter((x, i, l) => x || (i && l[i - 1])).join("\n");
+  // The poster that introduces the markets on the home screen. `until`: the last moment it is shown.
+  A.MARKET_AD = { until: "2027-01-03T23:59:59+05:30" };
+  A.shortShop = (n) => String(n).replace(/ (restaurant|and fast food).*$/i, "");
+  // Four stalls with their shutters going up. Names come escaped; each stall shows a food that its shop sells.
+  A.stallFoods = (shops) => {
+    const K = { noodles: /noodle|chowmein/i, momo: /momo/i, samosa: /samos/i, tea: /\btea\b|chai|coffee/i, biryani: /biryani/i }, all = [], out = {}, used = new Set();
+    for (const s of shops) for (const k in K) { const n = s.menu.filter((x) => K[k].test(x.n)).length; if (n) all.push([n, s.id, k]); }
+    for (const [, id, k] of all.sort((a, b) => b[0] - a[0])) if (!out[id] && !used.has(k)) { out[id] = k; used.add(k); }
+    return out;
+  };
+  A.marketArt = (stalls) => {
+    const food = {
+      noodles: '<path d="M34 104h70c0 22-14 33-35 33s-35-11-35-33z" fill="#fff6e6"/><path d="M40 103c4-15 13-13 15-5 4-14 17-14 20-1 5-11 18-9 22 6z" fill="#f2b84b"/><path d="M83 66l-12 32M93 68L79 99" stroke="#ffe0b0" stroke-width="4" stroke-linecap="round"/>',
+      momo: '<ellipse cx="70" cy="128" rx="48" ry="9" fill="#fff6e6"/><path d="M25 125c0-15 10-24 20-24s20 9 20 24zM74 125c0-15 10-24 20-24s20 9 20 24z" fill="#ffe7c2"/><path d="M49 122c0-16 10-26 21-26s21 10 21 26z" fill="#fff1d9"/><path d="M70 97v11M62 100l4 9M78 100l-4 9M45 102v8M94 102v8" stroke="#c98f4e" stroke-width="2.6" stroke-linecap="round"/>',
+      samosa: '<ellipse cx="70" cy="130" rx="48" ry="8" fill="#fff6e6"/><path d="M27 127l23-37 24 37z" fill="#e79a35"/><path d="M66 127l24-41 25 41z" fill="#d9822b"/><path d="M50 98l-9 17M90 95l-9 20M96 108l5 11" stroke="#a85a17" stroke-width="2.6" stroke-linecap="round"/>',
+      tea: '<path d="M38 84h34l-5 51H43z" fill="#fff6e6"/><path d="M41 96h28l-3.7 36H44.7z" fill="#b5622a"/><path d="M80 98h28l-4 37H84z" fill="#fff6e6"/><path d="M83 107h22l-2.8 25H85.8z" fill="#b5622a"/><path d="M50 76c-5-7 5-9 0-17M61 76c-5-7 5-9 0-17M94 91c-5-6 5-8 0-14" fill="none" stroke="#ffe9cf" stroke-width="3" stroke-linecap="round"/>',
+      biryani: '<path d="M28 118c4-22 22-32 42-32s38 10 42 32z" fill="#f3c04f"/><path d="M52 94c8-8 22-7 26 2 3 8-6 15-15 13-8-2-15-8-11-15z" fill="#a9521c"/><path d="M42 108l8 3M88 100l7 5M60 114l8-2M96 113l7 1" stroke="#fff6e6" stroke-width="3" stroke-linecap="round"/><path d="M82 90l7-6M85 92l9-2" stroke="#2f7d3f" stroke-width="3.4" stroke-linecap="round"/><path d="M22 118h96c-3 13-22 19-48 19s-45-6-48-19z" fill="#fff6e6"/>' },
+      cloth = ["#ffc83d", "#14593f", "#2450c8", "#c4163a"];
+    const one = ({ name, food: k }, i) => {
+      const c = cloth[i % 4], x = (i % 2) * 176, y = Math.floor(i / 2) * 170, size = Math.min(19, Math.round(250 / Math.max(name.length, 1)));
+      return `<g transform="translate(${x + 12} ${y + 8})"><rect y="26" width="140" height="116" rx="4" fill="#4a1409"/><rect y="26" width="140" height="116" rx="4" fill="#ffb347" opacity=".22"/>${food[k] || ""}<g class="mad-sh" style="--i:${i}"><rect y="26" width="140" height="116" fill="#8d4a33"/><path d="M0 62h140M0 78h140M0 94h140M0 110h140M0 126h140" stroke="#6d3323" stroke-width="3"/></g>
+        <path d="M-8 60L2 30h136l10 30z" fill="#fff6e6"/><path d="M-8 60L2 30h17l-5 30zM36 60l3-30h20l-1 30zM80 60l-1-30h20l4 30zM126 60l-6-30h18l10 30z" fill="${c}"/>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<path d="M${-8 + k * 22.3} 59.5h22.3c0 15-22.3 15-22.3 0z" fill="${k % 2 ? "#fff6e6" : c}"/>`).join("")}
+        <rect x="4" width="132" height="29" rx="5" fill="#fff6e6"/><text x="70" y="21" text-anchor="middle" font-size="${size}" font-weight="720" fill="#4a1409">${name}</text><rect x="-8" y="140" width="156" height="10" rx="3" fill="#e9b07a"/></g>`;
+    };
+    const l = stalls.slice(0, 4);
+    return `<svg class="mad-art" viewBox="0 0 340 ${l.length > 2 ? 334 : 164}" role="img" aria-label="Shops: ${l.map((x) => x.name).join(", ")}">${l.map(one).join("")}</svg>`;
+  };
   if (typeof document === "undefined") return;
 
   const get = (k, d) => { try { return JSON.parse(localStorage.getItem("pantnagar-app:v1:" + k)) || d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem("pantnagar-app:v1:" + k, JSON.stringify(v)); } catch { /* kept until the app closes */ } };
@@ -101,7 +128,7 @@
       if (!live()) { location.replace("#market"); return; } if (!A.DISHORDER.includes(k)) { location.replace("#shops"); return; }
       const at = here(); page(A.dishName(k), '<div data-box><p class="dim">Loading…</p></div>', "#shops"); let l; try { l = (await load()).filter((s) => s.live); } catch (e) { if (here() === at) failed($("[data-box]"), e, () => S["dish/id"](k)); return; } if (here() !== at) return;
       const seen = l.filter((s) => s.kind === "food").flatMap((s) => (A.menuOf(s).find((g) => g.k === k) || { items: [] }).items); let sign = "";
-      const go = (s, inner) => `<button type="button" data-shop="${s.id}">${inner}</button>`, short = (s) => esc(s.name.replace(/ (restaurant|and fast food).*$/i, ""));
+      const go = (s, inner) => `<button type="button" data-shop="${s.id}">${inner}</button>`, short = (s) => esc(A.shortShop(s.name));
       $("[data-box]").innerHTML = `${signs((x) => seen.some((d) => d.sign === x))}<div data-list class="dishes"></div><p class="dim">Two prices: half and full. Tap a shop to order there.</p>`;
       const draw = () => {
         const { both, rest } = A.dishAcross(l, k, sign);
@@ -171,6 +198,17 @@
       put("shop-ask", { ...a, later: Date.now() + 864e5 / 2 });
     };
     document.addEventListener("visibilitychange", () => { if (!document.hidden && live()) { setTimeout(A.askBought, 700); flush(); } });
+
+    // The market's own poster: each time the app is opened, until the day in A.MARKET_AD, and only if there is an open shop to go to.
+    let shown = false;
+    A.marketAd = async () => {
+      if (shown || !live() || Date.now() > Date.parse(A.MARKET_AD.until) || document.querySelector("dialog[open]")) return; shown = true;
+      let l; try { l = (await load()).filter((s) => s.live); } catch { return; }
+      if (!l.length || document.querySelector("dialog[open]") || (location.hash && location.hash !== "#home")) return;
+      const foods = A.stallFoods(l.slice(0, 4)), d = document.createElement("dialog"); d.className = "mad"; d.setAttribute("aria-labelledby", "mad-h");
+      d.innerHTML = `<div class="mad-in"><h2 id="mad-h" tabindex="-1" autofocus>Introducing Markets</h2><p>Look at the shops, make your order here, then call them.</p>${A.marketArt(l.map((s) => ({ name: esc(A.shortShop(s.name)), food: foods[s.id] })))}<p class="mad-more">More is on the way. We are already building it.</p></div><div class="mad-end"><a class="btn main" href="#shops">See the shops</a><button class="btn">Not now</button></div>`;
+      d.onclick = (e) => { if (e.target === d || e.target.closest("a, button")) d.close(); }; d.onclose = () => d.remove(); document.body.append(d); d.showModal();
+    };
 
     // --- The team ---------------------------------------------------------------------------------------------------
     const edit = async (id) => {

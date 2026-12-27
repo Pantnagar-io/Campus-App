@@ -479,3 +479,9 @@ test("use of the app: shares, a usual day, and the words to copy", () => {
   const d = { at: "2026-12-28T10:00:00Z", dau: 10, wau: 80, mau: 100, people: 200, installed: 50, days: [{ n: 30 }, { n: 50 }, { n: 10 }], keep: [{ n: 1, base: 10, back: 4, done: true }, { n: 7, base: 0, back: 0, done: false }], churn: [{ n: 7, ready: false }] };
   assert.equal(A.stick(d), "40%", "today is not over"); const t = A.usageText(d, () => "28 Dec"); assert.match(t, /Back on day 1: 40%/); assert.doesNotMatch(t, /day 7|Stopped/);
 });
+
+test("the market poster has an end and names only real shops", () => {
+  assert.ok(Date.parse(A.MARKET_AD.until) > Date.parse("2026-12-27")); assert.equal(A.shortShop("Gupta Restaurant and Fast Food"), "Gupta");
+  const art = A.marketArt([{ name: "Gupta", food: "momo" }, { name: "Shama" }]); assert.ok(art.includes(">Gupta<") && !art.includes("undefined") && !art.includes("NaN"));
+  const m = (id, ...n) => ({ id, menu: n.map((x) => ({ n: x })) }); assert.equal(JSON.stringify(A.stallFoods([m(1, "Veg Momo", "Veg Noodle", "Egg Noodle"), m(2, "Fried Momo", "Hakka Noodle"), m(3, "Pen")])), '{"1":"noodles","2":"momo"}');
+});
