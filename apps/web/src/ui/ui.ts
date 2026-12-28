@@ -192,7 +192,7 @@ export function createUI(root: HTMLElement, o: UIOptions): UI {
     "header",
     { class: "card brand" },
     el("div", { class: "logo" }),
-    el("div", {}, el("b", {}, "GBPUAT Pantnagar"), el("small", {}, "Campus digital twin · Library avenue and the old colleges")),
+    el("div", {}, el("b", {}, "Pantnagar Campus"), el("small", {}, "The campus in 3D · Library avenue and the old colleges")),
   );
   (brand.querySelector(".logo") as HTMLElement).innerHTML =
     '<svg viewBox="0 0 32 32" width="22" height="22"><path d="M6 24V14l10-7 10 7v10h-6v-7h-8v7z" fill="#f2e8cf"/></svg>';
@@ -573,7 +573,7 @@ export function createUI(root: HTMLElement, o: UIOptions): UI {
         "div",
         { class: "sheet" },
         close,
-        el("h2", {}, "GBPUAT Pantnagar digital twin"),
+        el("h2", {}, "Pantnagar Campus in 3D"),
         el(
           "p",
           {},

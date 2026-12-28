@@ -1,4 +1,4 @@
-/* GBPUAT Pantnagar 3D twin - viewer (v1.1).
+/* Pantnagar and around in 3D, part of the Pantnagar Campus App: viewer.
  *
  * Low-compute design:
  *  - Geometry is merged on load into a few BufferGeometries; detected buildings and trees are

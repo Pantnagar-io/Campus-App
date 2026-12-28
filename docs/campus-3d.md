@@ -2,7 +2,7 @@
 
 One part of the [Pantnagar Campus App](../README.md): the map underneath it. This page is for people who want to use, rebuild or extend the 3D campus.
 
-A lightweight, browser-based 3D digital twin of the **G.B. Pant University of Agriculture & Technology (GBPUAT)** campus and surroundings in Pantnagar, Udham Singh Nagar, Uttarakhand.
+The campus of the G.B. Pant University of Agriculture & Technology and its surroundings, in the browser. In the app it is under **Campus in 3D**.
 
 - Renders with **Three.js r160** (vendored, no build step, no server, works offline).
 - Combines **OpenStreetMap**, **Overture Maps** (Google and Microsoft building footprints, places), **Google Open Buildings 2.5D** heights, **Sentinel-2** imagery, **ESA WorldCover**, **Meta/WRI** canopy height and **Copernicus** terrain.

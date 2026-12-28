@@ -1,4 +1,4 @@
-/* GBPUAT Campus 3D - street-level viewer.
+/* The campus in 3D, part of the Pantnagar Campus App: street-level viewer.
    Data: window.CAMPUS (twin build, Rust) and window.CAMPUS_IMG. Rendering: Three.js r160, no
    shadows or post-processing; detail is generated near the camera and dropped with distance. */
 (async function () {
