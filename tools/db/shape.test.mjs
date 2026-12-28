@@ -7,6 +7,7 @@ import { world } from "./people.mjs";
 const OPEN = [
   "chat_tick(text)",   // a closed phone says "arrived"; nothing comes back
   "shops_list()",      // the 3D map shows shops to everybody, without their phone numbers
+  "crash_note(text,text,integer,text,text,text)",   // a broken screen is reported without a login; nothing comes back
 ];
 // Only the push function on the server may call these.
 const SERVER = ["push_config()", "push_gone(text[])", "push_job(text,text,integer)", "push_set_key(text,jsonb)"];
