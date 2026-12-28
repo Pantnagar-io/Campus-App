@@ -47,7 +47,7 @@ Shared by all: `logic.js` (records on the phone and calculations), `cloud.js` (e
 - People register with a phone number and a PIN, with email and a password, or with Google. **No SMS is sent, so a phone number is not proven**; the same is true of an email that was only typed. Only Google accounts are proven.
 - A phone number is stored as `91…@phone.pantnagar.invalid`, an address that can never get mail (`A.loginId`).
 - There is no automatic way to reset a forgotten password yet: that needs the project's own email sender or paid SMS.
-- Hostel groups ask for the student ID card. It is read on the student's own phone and the photo is not sent.
+- Hostel groups ask for the student ID card. It is read on the student's own phone and the photo is not sent. The number comes from the barcode and is never typed; a photo without a student card in it is refused on the phone. What passes is a request: the team accepts or rejects it for men's hostels, the woman who looks after the group for a women's hostel. What depends on the card's format is in one place: `A.CARD` in `ids.js`.
 - Emergency numbers open without an account.
 
 ## Installing and alerts
