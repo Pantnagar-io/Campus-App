@@ -5,11 +5,16 @@
   A.POWERS = { posts: ["Posts and market", "Let held posts, photos and offers through, or remove them"], people: ["People", "Confirm teachers and staff, choose group admins"], news: ["Notices and surveys", "Write to everybody"], ids_m: ["Student IDs of men", "Check the cards for men's hostels"] };
   A.powerLine = (l) => { const n = Object.keys(A.POWERS).filter((k) => (l || []).includes(k)); return n.length === Object.keys(A.POWERS).length ? "All powers" : n.map((k) => A.POWERS[k][0]).join(", ") || "Can look, not change"; };
 
+  // Errors that crash.js noticed. "often": the most frequent first, otherwise the newest first.
+  A.crashOrder = (l, by) => [...l].sort((a, b) => (by === "often" && b.times - a.times) || Date.parse(b.last_at) - Date.parse(a.last_at));
+  A.crashWhen = (t, now) => { const s = A.ago(t, now); return s === "now" ? "a moment ago" : / (min|h|d)$/.test(s) ? s + " ago" : s; };
+
   A.teamScreens = ({ S, app, $, page, esc, ul, icon, toast, onForm, removeBtn }) => {
     const live = () => C.on && C.session && C.profile && C.profile.ready, here = () => location.hash;
     const failed = (box, e, again) => { if (!box) return; box.innerHTML = `<p class="err" role="alert">${esc(C.say(e))}</p><button class="btn" data-again>Try again</button>`; box.querySelector("[data-again]").onclick = again; };
     const loading = '<div data-box><p class="dim">Loading…</p></div>', ago = (t) => A.ago(t);
     const load = async (title, back, get, draw, again) => { const at = here(); page(title, loading, back); try { const r = await get(); if (here() === at) draw(r); } catch (e) { if (here() === at) failed($("[data-box]"), e, again); } };
+    A.isScreen = (k) => Object.prototype.hasOwnProperty.call(S, k) && typeof S[k] === "function";   // for crash.js: which names after # are screens
     let me = null, when = 0; A.teamMe = async (fresh) => { if (!live()) return null; if (!fresh && Date.now() - when < 2e4) return me; me = await C.teamMe(); when = Date.now(); return me; };
     A.keeps = (id) => !!(me && me.groups && me.groups.includes(id));
 
@@ -19,7 +24,24 @@
       const n = m.ids + m.people + m.posts, row = (k, i, c, t, s, h) => (k ? `<li><a class="hit" href="${h}"><span class="found t-${c}">${icon(i)}</span><span><b>${t}</b><small>${s}</small></span><span class="count">${k > 99 ? "99+" : k}</span></a></li>` : "");
       el.insertAdjacentHTML("afterbegin", `${m.team || n ? `<div class="h-row"><h2>${m.team ? "Team" : "For you to check"}</h2>${m.team ? '<a href="#dashboard">Dashboard</a>' : ""}</div>` : ""}${n ? ul(row(m.ids, "house", "o", "Student IDs", "Hostel groups open after that", "#ids") + row(m.posts, "ask", "b", "Posts and offers", "Held or reported", "#talk/waiting") + row(m.people, "user", "g", "Teachers and staff", "Waiting to be confirmed", "#waiting")) : m.team ? '<p class="dim">Nothing is waiting.</p>' : ""}`);
       if (m.powers.includes("posts")) C.reportsList().then((l) => { if (l.length && el.isConnected) el.insertAdjacentHTML("afterbegin", ul(row(l.length, "ask", "m", "Reports about people", "Answer these first", "#reports"))); }).catch(() => {});
+      if (m.team && here() === "#dashboard") crashRow(el);
       if (m.team && !m.told) A.welcomeTeam(m);
+    };
+    // Dashboard: one line about broken screens, and behind it the list. Before the database has the alarm (20261228_crash_alarm.sql) there is no line.
+    const crashes = () => C.crashes().catch((e) => { if (e.status === 404) return null; throw e; }), day = (t) => new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+    const crashRow = async (el) => {
+      let l; try { l = await crashes(); } catch { return; } if (!l || !el.isConnected) return; const n = l.length;
+      el.insertAdjacentHTML("beforeend", ul(`<li><a class="hit" href="#crashes"><span class="found t-r">${icon("flag")}</span><span class="mid"><b>Broken screens</b><small>${n ? `${n === 1 ? "One error" : n + " errors"} in 30 days, the last ${A.crashWhen(A.crashOrder(l)[0].last_at)}` : "No errors in 30 days"}</small></span><span class="go" aria-hidden="true">›</span></a></li>`));
+    };
+    let by = "new";
+    S.crashes = () => {
+      if (!live() || !C.profile.admin) { location.replace("#home"); return; }
+      load("Broken screens", "#dashboard", crashes, (l) => {
+        const box = $("[data-box]"); if (!l) { box.innerHTML = "<p>The crash alarm is not switched on in the database yet.</p>"; return; }
+        const line = (x) => `<li><div class="row use" style="align-items:flex-start"><span style="overflow-wrap:anywhere"><b>${esc(x.what)}</b><small>${x.file === "unknown" ? "The browser did not say where" : `${esc(x.file)}, line ${Number(x.line)}`}<br>Screen: ${esc(x.screens.join(", "))}<br>${esc(x.browsers.join("; "))}<br>Since ${day(x.first_at)}, last ${A.crashWhen(x.last_at)}${x.version === A.version ? ", in the version you have now" : ""}</small></span><b aria-label="${Number(x.times)} times">${Number(x.times).toLocaleString("en-IN")}×</b></div></li>`;
+        const draw = () => { box.innerHTML = `<p>Errors on people's phones in the last 30 days. Names and numbers are taken out before one is sent. Copy one to whoever repairs the app.</p>${l.length ? `<div class="chips" role="group" aria-label="Order">${[["new", "Newest"], ["often", "Most often"]].map(([k, t]) => `<button type="button" data-by="${k}" aria-pressed="${by === k}">${t}</button>`).join("")}</div>${ul(A.crashOrder(l, by).slice(0, 50).map(line).join(""))}` : "<p>None. Good.</p>"}`; for (const b of box.querySelectorAll("[data-by]")) b.onclick = () => { by = b.dataset.by; draw(); }; };
+        draw();
+      }, S.crashes);
     };
     A.welcomeTeam = (m) => {
       if (document.querySelector("dialog[open]")) return; const d = document.createElement("dialog"); d.className = "sheet"; d.setAttribute("aria-labelledby", "sheet-h");

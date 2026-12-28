@@ -151,6 +151,7 @@
   C.feedback = (mood, body) => call("/rest/v1/feedback", { method: "POST", body: { mood, body: A.text(body, 600) } });
   C.usage = () => call("/rest/v1/rpc/usage_numbers", { method: "POST", body: {} });
   C.dashboard = () => call("/rest/v1/rpc/dashboard", { method: "POST", body: {} });
+  C.crashes = () => rpcs("crash_list");   // sent by crash.js, which needs nothing from this file
   const rpcs = (name, body = {}) => call("/rest/v1/rpc/" + name, { method: "POST", body });
   C.findPeople = (q) => rpcs("find_people", { q });
   C.madeGroups = () => rpcs("made_groups");
