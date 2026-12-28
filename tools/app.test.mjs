@@ -221,6 +221,7 @@ test("who you are: each kind of person is asked the right things", () => {
   assert.match(w("alumni", { degree: "B.Tech", college: "Technology", to_year: "98" }).error, /between/);
   assert.match(w("retired", { college: "Technology", department: "Physics", from_year: "2001", to_year: "1980" }).error, /first year/);
   assert.equal(w("student", { degree: "B.Tech", department: "Biotechnology", year: "4th year" }).profile.college, "Basic Sciences and Humanities");
+  assert.ok(A.deptGroups("B.Tech")[0][1].includes("Food Technology")); assert.equal(w("student", { degree: "B.Tech", department: "Food Technology", year: "1st year" }).profile.college, "Agriculture");
   assert.equal(w("student", { degree: "B.V.Sc. & A.H.", year: "1st year" }).profile.college, "Veterinary and Animal Sciences");
   assert.match(w("student", { degree: "Ph.D.", department: A.OTHER, department_other: "Seed Science", year: "1st year" }).error, /college/);
   assert.equal(w("student", { degree: "Ph.D.", department: A.OTHER, department_other: "Seed Science", college: "Agriculture", year: "1st year" }).profile.department, "Seed Science");
