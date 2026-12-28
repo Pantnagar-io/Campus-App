@@ -10,7 +10,18 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const site = path.join(root, "site");
 fs.rmSync(site, { recursive: true, force: true });
 fs.mkdirSync(path.join(site, "area"), { recursive: true });
-fs.copyFileSync(path.join(root, "GBPUAT-Campus-3D.html"), path.join(site, "index.html"));
+// The organisation's address is the one to share, so there the bare address opens the app. Links from the app to the 3D map carry a
+// screen after the # and still open the map; at the first address nothing changes. The tags are what WhatsApp shows with the link.
+const FRONT = "https://pantnagar-io.github.io/Campus-App/", DOOR = `<meta property="og:type" content="website">
+  <meta property="og:title" content="Pantnagar Campus App">
+  <meta property="og:description" content="Exam dates, tuk-tuks, a campus market, shops and your groups in one app. Free, made by students.">
+  <meta property="og:url" content="${FRONT}">
+  <meta property="og:image" content="${FRONT}app/og-poster.jpg">
+  <script>if (location.hostname === "pantnagar-io.github.io" && location.hash.length < 2 && !document.referrer.includes("/app/")) location.replace("app/" + location.search);</script>
+`;
+const campus = fs.readFileSync(path.join(root, "GBPUAT-Campus-3D.html"), "utf8");
+if (!campus.includes("<head>\n  <meta charset=\"utf-8\">\n")) throw new Error("The 3D page's head is not as expected");
+fs.writeFileSync(path.join(site, "index.html"), campus.replace("<head>\n  <meta charset=\"utf-8\">\n", (h) => h + "  " + DOOR));
 fs.copyFileSync(path.join(root, "GBPUAT-Pantnagar-Digital-Twin.html"), path.join(site, "area", "index.html"));
 fs.writeFileSync(path.join(site, ".nojekyll"), "");
 // the next-generation viewer (apps/web) goes under /next/ when it has been built (npm run build)

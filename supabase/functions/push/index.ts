@@ -3,7 +3,9 @@ import { encrypt, newKey, vapid } from "./webpush.js";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!, KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const CONTACT = "https://teerthasrirathod.github.io/gbpuat-pantnagar-digital-twin/app/";
-const CORS = { "Access-Control-Allow-Origin": "https://teerthasrirathod.github.io", "Access-Control-Allow-Headers": "apikey, authorization, content-type", "Access-Control-Allow-Methods": "GET" };
+// The app runs at two addresses: the first one and the organisation's.
+const SITES = ["https://teerthasrirathod.github.io", "https://pantnagar-io.github.io"];
+const CORS = { "Access-Control-Allow-Origin": SITES[0], Vary: "Origin", "Access-Control-Allow-Headers": "apikey, authorization, content-type", "Access-Control-Allow-Methods": "GET" };
 const rpc = async (name: string, args: unknown = {}) => {
   const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(args) });
   if (!r.ok) throw new Error(`${name} ${r.status}`);
@@ -12,7 +14,7 @@ const rpc = async (name: string, args: unknown = {}) => {
 const reply = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const same = (a: string, b: string) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1)); return d === 0; };
 
-Deno.serve(async (req: Request) => {
+const handle = async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
     const c = await rpc("push_config");
@@ -35,4 +37,7 @@ Deno.serve(async (req: Request) => {
     if (gone.length) await rpc("push_gone", { list: gone });
     console.log(JSON.stringify({ what, sent, failed, gone: gone.length })); return reply({ sent, failed });
   } catch (e) { console.error(String(e).slice(0, 300)); return reply({ error: "failed" }, 500); }
+};
+Deno.serve(async (req: Request) => {
+  const r = await handle(req), from = req.headers.get("origin") || ""; if (SITES.includes(from)) r.headers.set("Access-Control-Allow-Origin", from); return r;
 });
