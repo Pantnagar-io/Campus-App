@@ -4,7 +4,7 @@
 (() => {
   "use strict";
   const A = (window.CampusApp = window.CampusApp || {}), R = Math.PI / 180, LAT = 29.022, LNG = 79.49, HOUR = 36e5, IST = 5.5 * HOUR, KEY = "pantnagar-weather";
-  const FILE = "https://raw.githubusercontent.com/teerthasrirathod/gbpuat-pantnagar-digital-twin/weather-data/latest.json";
+  const FILE = "https://raw.githubusercontent.com/Pantnagar-io/Campus-App/weather-data/latest.json";
   const KEEP = ["temperature_2m", "relative_humidity_2m", "precipitation", "weather_code", "cloud_cover", "visibility", "wind_speed_10m", "wind_direction_10m"];
   const OM = `https://api.open-meteo.com/v1/forecast?latitude=29.0205&longitude=79.4935&timezone=Asia/Kolkata&past_days=1&forecast_days=3&wind_speed_unit=kmh&hourly=${KEEP}`;
   const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));

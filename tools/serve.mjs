@@ -1,5 +1,5 @@
-// Tiny static file server for the digital twin (no dependencies).
-// Usage: node tools/serve.mjs [port]   then open http://localhost:8080
+// Tiny static file server for the Campus App and the 3D campus (no dependencies).
+// Usage: node tools/serve.mjs [port]   then open http://localhost:8080 (3D campus) or, after tools/make_site.mjs, http://localhost:8080/site/app/
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -38,4 +38,4 @@ http
       res.end(buf);
     });
   })
-  .listen(PORT, () => console.log(`GBPUAT digital twin: http://localhost:${PORT}`));
+  .listen(PORT, () => console.log(`http://localhost:${PORT}  (the app: /site/app/)`));

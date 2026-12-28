@@ -1,6 +1,6 @@
 # Study guides: from an outline to a finished course
 
-A student gives the course outline in the app (`#learn/give`, table `study_papers`, files in the private bucket `study`). To see what is waiting: `select code, count(*) from study_papers where kind = 'outline' group by code`. This is what happens next, always in this order.
+Part of the [Pantnagar Campus App](../../../README.md). A student gives the course outline in the app (`#learn/give`, table `study_papers`, files in the private bucket `study`). To see what is waiting: `select code, count(*) from study_papers where kind = 'outline' group by code`. This is what happens next, always in this order.
 
 1. **Read the outline.** Photo, scan or PDF. Copy the course code, title, lecture table, practical list and suggested books. If a page is missing, say which one. Never invent topics that are not on the page.
 2. **Match the course** to the exam list (`exams.js`): code, name, date. If the printed code differs, note it and ask.

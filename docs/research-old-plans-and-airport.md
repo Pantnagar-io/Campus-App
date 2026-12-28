@@ -1,5 +1,7 @@
 # Old campus plans and airport data: what exists and where
 
+> About the 3D campus only, kept as a record. For the project as a whole: [README](../README.md) and [vision](vision.md).
+
 Research notes, 15 October 2026. The question was whether 1950s and 1960s architecture or site plans of the campus (staff flats, buildings) exist, and what the Airports Authority of India (AAI) publishes about Pantnagar Airport.
 
 ## Short answer

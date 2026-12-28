@@ -9,7 +9,7 @@ use std::time::Duration;
 
 pub type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
-const UA: &str = "gbpuat-twin/0.2 (github.com/teerthasrirathod/gbpuat-pantnagar-digital-twin)";
+const UA: &str = "gbpuat-twin/0.2 (github.com/Pantnagar-io/Campus-App)";
 
 fn retry<T>(what: &str, mut f: impl FnMut() -> Res<T>) -> Res<T> {
     let mut last = None;

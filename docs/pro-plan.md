@@ -1,5 +1,7 @@
 # Pro-quality plan: hero area first, infrastructure underneath
 
+> About the next 3D viewer only, kept as a record. For the project as a whole: [README](../README.md) and [vision](vision.md).
+
 Written 2026-10-19 from four research reports (architecture, street-level techniques and assets, libraries, hero-area data) plus my own registry checks. The owner's direction: pro-level quality, the latest libraries everywhere, the whole codebase treated as infrastructure, and **quality over quantity**, which means a small hero area built to a very high standard instead of the whole 9.6 x 7.8 km window.
 
 ## Decisions

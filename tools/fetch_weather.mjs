@@ -27,7 +27,7 @@ async function get() {
   let err;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const r = await fetch(url, { headers: { "User-Agent": "gbpuat-pantnagar-digital-twin (student project, non-commercial)" } });
+      const r = await fetch(url, { headers: { "User-Agent": "pantnagar-campus-app (student project, non-commercial)" } });
       if (!r.ok) throw new Error("HTTP " + r.status);
       return await r.json();
     } catch (e) { err = e; await new Promise((res) => setTimeout(res, 4000 * attempt)); }

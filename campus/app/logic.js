@@ -1,5 +1,5 @@
-/* Pantnagar Campus app: storage and calculations, without any DOM code, so tools/app.test.mjs can run it in Node.
-   Everything here stays in this browser. Nothing is sent to a server or to the university. */
+/* Pantnagar Campus App: records kept on this phone, and calculations. No DOM code, so tools/app.test.mjs can run it in Node.
+   Nothing in this file is sent anywhere. What is shared (account, messages, groups, market) goes through cloud.js. See docs/app.md. */
 (() => {
   "use strict";
   const A = (window.CampusApp = window.CampusApp || {});

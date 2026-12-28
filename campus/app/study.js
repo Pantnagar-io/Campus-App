@@ -1,5 +1,5 @@
 /* Study for exams: course outlines, a topic map, flashcards and a pace until the exam. The model, without DOM code.
-   There is no server: an outline is typed or pasted on one phone and travels to another inside a link. */
+   A person's own outline stays on the phone and can travel inside a link. Outlines given to everyone go through quiz.js and cloud.js. */
 (() => {
   "use strict";
   const A = (window.CampusApp = window.CampusApp || {});

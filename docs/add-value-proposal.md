@@ -1,5 +1,7 @@
 # ADD VALUE 2026 proposal (draft)
 
+> **Kept as a record.** This was a draft for the university's ADD VALUE 2026 competition and describes only the 3D campus. The project has since grown into the [Pantnagar Campus App](../README.md); for what it is now, read [vision.md](vision.md).
+
 *University Project Competition "ADD VALUE" 2026, University Planning and Technical Cell, GBPUAT. Last date for submission: 20 October 2026. Team details (section 9) still need filling in, and the budget lines checking against current prices.*
 
 ## 1. Project title
@@ -134,3 +136,49 @@ Mentor:
 - Building footprints and heights are satellite-derived and can be wrong; interior walls are not mapped, so Wi-Fi results are estimates until checked on site.
 - Street lights drawn in the normal view are illustrative; real lights must be mapped.
 - Costs are indicative and need quotations; people per building are estimated from floor area.
+
+---
+
+# Status in December 2026
+
+## The 12 ADD VALUE themes: what exists
+
+Themes from the university's competition notice of October 2026. "Plan" means the Sandbox in the 3D twin: it calculates the effect of things that are **not** installed. "App" means the tools in `campus/app`. Nothing below is physical infrastructure.
+
+| Theme | Plan (simulation) | App (data on one phone) | Still missing |
+| --- | --- | --- | --- |
+| 1 Waste recycling | Bin places, walking reach, cost | Report a full bin | Segregation, collection, recycling, a team that receives reports |
+| 2 Hostel Wi-Fi | Coverage per floor, access points, cost | Note weak spots | Measurements in hostels, a record of existing access points |
+| 3 Vending machines | Places, reach, cost | - | Machines, stock, demand |
+| 4 Water recycling | Rainwater only | Estimate of reuse for one hostel | Meter readings, treatment plant, water testing |
+| 5 Bicycle sharing | Dock places, reach, cost | Lending list for one desk; report an abandoned bicycle | Bicycles, permission to use them, locks, several desks |
+| 6 Landscaping | Gardens, trees, benches in 3D | - | Planting plan, upkeep |
+| 7 No dues | - | Working demo of all offices at once, dues to settle, advisor's certificate; prints a filled PGS-13 | Student records, sign-in, authority from the university |
+| 8 Campus lighting | Light on roads against IS 1944, cost | Report a broken light | Map of the real lights, lux readings |
+| 9 Tree tagging | Species, girth and health in a plan | Tree record, printable QR tag | Checked species, one shared register, weatherproof tags |
+| 10 Clean and green | Trees, solar, rainwater | Reports and tree list | Cleaning and garden teams connected |
+| 11 Food waste | - | Weighing log, waste per person, amount to cook | A mess that takes part, redistribution partner |
+| 12 Monkeys and stray animals | - | Sighting notes, bite first aid | Animal-care team, a humane plan |
+
+The tuk-tuk radar is outside the 12 themes and is the only part that shares live data between phones.
+
+## Against the competition notice (pages 3 and 4)
+
+The notice gives 20 October 2026 as the last date. That date has passed; no extension has been verified, and nothing here assumes the project is still eligible or was entered. The notice also asks for teams of 3 to 5 students.
+
+| Criterion | What supports it today | What is missing |
+| --- | --- | --- |
+| Innovativeness | Campus twin with simulation and budgets, a live tuk-tuk trial, tree tags that carry their own record | A check of similar projects elsewhere |
+| Feasibility | The software runs and is tested | Field tests, Wi-Fi and light measurements, any university office taking part |
+| Replicability | Built from open data by one pipeline; the app needs no server | Never tried on a second campus; no LICENSE file, so others have no clear right to reuse the code |
+| Cost-effectiveness | No hosting cost at trial size; every plan has a cost estimate | Quotations, and one measured saving |
+
+| Suggested proposal part | In the proposal above |
+| --- | --- |
+| Title, problem, objectives | Written |
+| Proposed solution | Written before this app; says the tool serves "every suggested theme", which was not true. Use the table above |
+| Methodology | Written, but its weeks have passed. Add the tuk-tuk field test |
+| Estimated budget | Draft, 1,82,600 rupees; rates not checked against quotations |
+| Expected outcomes | Written; they are simulation results, not measurements |
+| Sustainability and replicability | Written; claims an MIT licence that is not in the repository |
+| Team details | **Blank** |

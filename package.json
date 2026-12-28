@@ -1,8 +1,8 @@
 {
-  "name": "gbpuat-pantnagar-digital-twin",
+  "name": "pantnagar-campus-app",
   "private": true,
   "version": "3.0.0-dev",
-  "description": "GBPUAT Pantnagar digital twin: the current viewer (campus/), the Rust pipeline (twin/) and the next-generation web app (apps/web).",
+  "description": "Pantnagar Campus App: a digital university for the students and alumni of Pantnagar (campus/app), with a live tuk-tuk map (campus/tuktuk) and the campus in 3D (campus, twin, apps/web).",
   "license": "MIT",
   "engines": {
     "node": ">=24"

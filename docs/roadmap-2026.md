@@ -1,5 +1,7 @@
 # Roadmap: better farms, live weather and a 2026 look
 
+> About the 3D campus only, kept as a record. For the project as a whole: [README](../README.md) and [vision](vision.md).
+
 Drafted 2026-10-17 from five research reports (engine options, farm data in this repo, farm and crop data sources, live weather sources, visual techniques). Everything below marked "unverified" could not be confirmed. The M1 timings are estimates, because nobody has benchmarked this scene on an M1.
 
 ## 1. Three things to know first

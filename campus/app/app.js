@@ -1,4 +1,5 @@
-/* Pantnagar Campus app: the screens. Calculations and storage are in logic.js; the map comes from ../tuktuk. */
+/* Pantnagar Campus App, a digital university: the screens. Calculations and records on the phone are in logic.js, the server in
+   cloud.js; the map comes from ../tuktuk. How the files fit together: docs/app.md. Why it exists: docs/vision.md. */
 (() => {
   "use strict";
   const A = window.CampusApp, app = document.getElementById("app"), $ = (s, r = app) => r.querySelector(s);

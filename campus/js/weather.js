@@ -11,7 +11,7 @@
   "use strict";
   const G = (window.__gfx = window.__gfx || {});
   const KEY = "gbpuat-campus:weather:v1";
-  const FILE_URL = "https://raw.githubusercontent.com/teerthasrirathod/gbpuat-pantnagar-digital-twin/weather-data/latest.json";
+  const FILE_URL = "https://raw.githubusercontent.com/Pantnagar-io/Campus-App/weather-data/latest.json";
   const OM = "https://api.open-meteo.com/v1/forecast";
   const LAT0 = 29.0205, LON0 = 79.4935, M_LAT = 110540, M_LON = 111320 * Math.cos((LAT0 * Math.PI) / 180);
   const IST = 5.5 * 3600e3, HOUR = 3600e3;

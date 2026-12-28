@@ -1,5 +1,7 @@
 # Pantnagar Sandbox
 
+*Part of [the campus in 3D](campus-3d.md) in the [Pantnagar Campus App](../README.md).*
+
 **Try a change to Pantnagar on its digital twin, see what works and what does not, and only then put a budget on it.**
 
 Plan mode (the **Try an idea** button, or the `P` key) in the campus twin (`GBPUAT-Campus-3D.html` or `campus/index.html`) is a simulation sandbox. It is written for people who are not technical: a four-step path, plain-language results, and Undo instead of "are you sure" boxes. You work the way an owner of the place would:

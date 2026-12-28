@@ -1,7 +1,7 @@
 /* My groups: one place for a student's class, department, college, lab, hostel and societies. This file is the model, without
    any DOM code: who a person is, which groups that puts them in, and which rooms each level may open. The screens are in app.js.
-   TRIAL: everything is on one phone, so the levels here only SHOW how access will work. Real protection needs sign-in and rules
-   enforced by a server; hiding a room in the page protects nothing. See docs/groups.md. */
+   DESIGN, not the live groups: those are in hub.js and the database. The levels here show, on one phone, how wardens, heads and
+   residents could share one roof. Hiding a room in the page protects nothing; that needs rules in the database. See docs/groups.md. */
 (() => {
   "use strict";
   const A = (window.CampusApp = window.CampusApp || {});

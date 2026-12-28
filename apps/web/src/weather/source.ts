@@ -4,7 +4,7 @@
 import { type DataKind, HOURLY, normalise, POINTS, typicalData, type WeatherData } from "./data.ts";
 
 const KEY = "gbpuat-campus:weather:v1"; // shared with the first viewer, which stores the same shape
-const FILE_URL = "https://raw.githubusercontent.com/teerthasrirathod/gbpuat-pantnagar-digital-twin/weather-data/latest.json";
+const FILE_URL = "https://raw.githubusercontent.com/Pantnagar-io/Campus-App/weather-data/latest.json";
 const OPEN_METEO = "https://api.open-meteo.com/v1/forecast";
 const CURRENT =
   "temperature_2m,relative_humidity_2m,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day";

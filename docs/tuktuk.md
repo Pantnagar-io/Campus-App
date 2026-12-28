@@ -1,10 +1,12 @@
-# Tuk-tuk radar
+# Tuk-tuk map
+
+Part of the [Pantnagar Campus App](../README.md). Students see electric tuk-tuks moving on the campus map (direction, seats, distance, minutes away) and tell drivers "I'm waiting here" in one tap. Drivers share their position and see who is waiting. It is a trial.
 
 ## The live connection
 
 Connected since 22 December 2026. These steps are for a copy of the project or a new Supabase project. Without them only tabs of the same browser see each other, and the status says "Not live yet".
 
-1. Make a free project at [supabase.com](https://supabase.com). Region: Mumbai (`ap-south-1`). No tables are needed.
+1. Make a free project at [supabase.com](https://supabase.com). Region: Mumbai (`ap-south-1`). The map needs no tables; the rest of the app does ([database.md](database.md)).
 2. In the project, copy two values: the **Project URL** (`https://xxxx.supabase.co`) and the **publishable** key (`sb_publishable_...`, or the older `anon` key). Never the secret or `service_role` key: the build stops if it finds one.
 3. On GitHub, edit [`campus/tuktuk/config.json`](../campus/tuktuk/config.json), paste them between the quotes, and commit to `main`. The site updates itself in a few minutes.
 4. Open the page on two phones. The status should say **Live**.

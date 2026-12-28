@@ -1,4 +1,6 @@
-# apps/web: the next-generation viewer
+# apps/web: the next 3D viewer
+
+Part of the [Pantnagar Campus App](../../README.md): a new way to see the campus in 3D.
 
 A WebGPU renderer (three.js r186 with node materials, and an automatic WebGL2 fallback) for the Library avenue and the old colleges, built beside the current viewer in `campus/`. It is written in TypeScript, bundled with Vite, linted with Biome and tested with Vitest and Playwright.
 

@@ -1,5 +1,5 @@
 /* Campus market: a skill, a product or a service that someone on campus offers. The model, without DOM code.
-   No server yet: an offer is kept on the phone that wrote it and reaches others inside a link. The app takes no money. */
+   Offers are shared through cloud.js; without sign-in they stay on the phone and travel inside a link. The app takes no money. */
 (() => {
   "use strict";
   const A = (window.CampusApp = window.CampusApp || {});

@@ -1,10 +1,24 @@
-# My groups: one roof for Pantnagar
+# Groups: one roof for the campus
 
-**Idea.** A student registers once (name, college, programme, batch, department, lab, hostel, societies) and is placed in the right groups. Each group has the same few rooms. What a person can open depends on their level in that group.
+**The idea.** A person says once who they are, and is in the right groups. They should not have to hunt for a link, and nobody should wonder which group is the real one.
 
-**Today it is a preview on one phone.** There is no sign-in, nobody else is in the groups, and the "Preview as" switch only shows how the levels will look. Hiding a room in a web page protects nothing: protection starts when a server checks who is asking.
+## What works today
 
-## Groups and levels
+| Group | How a person gets in |
+| --- | --- |
+| **Class** | By itself, from the degree, branch and year given when registering. Alumni get the class of their year |
+| **Hostel** | After the student ID is checked. The card is read on the student's own phone; its photo is not sent. Women's and men's hostels are kept apart |
+| **Gym** | Anyone who wants to |
+
+Groups for departments, colleges and societies exist in the database but are hidden for now, so that people see a few living groups and not many empty ones (`A.keepGroup` in `campus/app/logic.js`).
+
+In a group people write, reply and react, and see who has read what. Photos and videos cannot be sent, for safety. Each group can have its own admins; the team that runs the app handles reports. Who may read, join or let someone in is decided in the database ([database.md](database.md)).
+
+## What a digital university needs next
+
+Today every member of a group sees the same. A campus also needs rooms that only some may open: residents and wardens talk under one roof, but a resident must not read the wardens' room. This was designed and tried as a prototype before accounts existed. The rules are in `campus/app/groups.js` and tested; they are **not** connected to the live groups.
+
+### Groups and levels (design)
 
 | Group | 1 Member | 2 In charge | 3 Head | Their private room |
 | --- | --- | --- | --- | --- |
@@ -15,20 +29,7 @@
 | Hostel | Resident | Warden | Chief warden | Wardens |
 | Society | Member | Coordinator | Staff counsellor | Coordinators |
 
-## Two ways to sign in
-
-1. **University email** (`@gbpuat.ac.in`, `@gbpuat-tech.ac.in`). A code sent to the address proves who the student is.
-2. **No university email.** The student sends a request with name and student ID to their advisor, warden or wing counsellor, who approves it if they know the student. Until then only public posts are open.
-
-Either way a person comes in as an ordinary member. Higher levels are given only by someone above. A wing counsellor can confirm residents, but does not see the wardens' room or other people's complaints.
-
-The app shows both ways as a preview: no code is sent and no address is checked. The institution has to decide who may approve, who appoints the approvers, and who sees a complaint about a warden.
-
-## Showing it
-
-Open `/app/#example`: a made-up campus kept in memory only, so it never mixes with what is saved on the phone. As Asha, a student without a university email: she waits with only public posts open; **Preview what they see** opens the warden's side; **Approve**; switch back to Resident, and her rooms open. Then compare Complaints and the Wardens' room at each level.
-
-## Rooms
+### Rooms (design)
 
 | Room | Who reads | Who writes |
 | --- | --- | --- |
@@ -39,7 +40,16 @@ Open `/app/#example`: a made-up campus kept in memory only, so it never mixes wi
 | Complaints (hostel, department, college) | In charge; a member sees only their own | Members |
 | The private room | In charge and head only | In charge and head |
 
-A task sent to another group shows in both. That is the link *between* groups; the rooms are what is *inside* one. The rules are in `campus/app/groups.js` and tested in `tools/app.test.mjs`.
+A task sent to another group shows in both. That is the link *between* groups; the rooms are what is *inside* one.
+
+### Before it can be real
+
+1. **Someone who confirms levels.** Nobody may choose "Warden" for themselves. A head confirms those in charge; those in charge confirm members.
+2. **Access rules in the database** for each level, tested by trying to read what one should not.
+3. **Rules for people's data**: who reads complaints, who sees one about a warden, how long talk and attendance are kept. Access levels are not encryption: whoever runs the database can technically read it, and people must be told so.
+4. **The institution's agreement**, and a pilot with one hostel or one department.
+
+Attendance kept by a group would be its own list, not the university's official attendance.
 
 ## Ask Pantnagar
 
@@ -49,14 +59,6 @@ Anyone can ask for anything, small or big, by name or anonymously: a machine for
 - **An ask is closed only with a one-line answer.** The Solved list shows just the question and that answer, so it becomes a small searchable handbook of the campus.
 - **It leads somewhere**: someone presses "I can help" (with their name), or the asker gives it to a group, where it becomes a task.
 
-Anonymous asks store no name on the phone. **In a real version this has to be decided and told to people:** either nobody can ever find the author, or a small named team can when someone is threatened. Moderation, a report button and a time limit for quiet asks are also needed before it opens to the campus.
+Anonymous asks store no name on the phone.
 
-## What it needs to become real
-
-1. **Sign-in** that really checks, in the two ways above.
-2. **Someone who confirms levels.** Nobody may choose "Warden" for themselves. A head confirms those in charge; those in charge confirm members.
-3. **A database with access rules on the server** (Supabase tables with row-level security), tested by trying to read what one should not.
-4. **Rules for people's data**: who can read complaints, how long talk and attendance are kept, how to leave, how to report abuse, and a privacy page. Access levels are not encryption: whoever runs the database can technically read it, and people must be told so.
-5. **A pilot with one hostel or one class**, before the campus.
-
-Attendance kept here is a group's own list. It is not the university's official attendance.
+Today an ask is kept on the phone that wrote it and travels inside a link. In [Mission Latency](vision.md) this is the heart of the app: a question should reach the person who can help. To get there it needs to be shared, matched with people by what they know, and moderated. It also has to be decided, and told to people, whether an anonymous author can ever be found.
