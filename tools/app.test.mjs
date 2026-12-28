@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const box = { crypto: globalThis.crypto, URLSearchParams };
 box.window = box;
 vm.createContext(box);
-for (const f of ["logic.js", "groups.js", "ask.js", "who.js", "heritage.js", "sky.js", "weather.js", "find.js", "market.js", "wanted.js", "people.js", "talk.js", "cases.js", "gym.js", "hub.js", "chat.js", "safety.js", "shops.js", "usage.js", "ids.js", "team.js", "watch.js", "outlines.js", "study.js", "guides.js", "studio.js", "learn.js", "quiz.js", "syllabus.js", "mindmap.js", "exams.js", "services.js", "surveys.js"]) vm.runInContext(fs.readFileSync(path.join(root, "campus/app", f), "utf8"), box);
+for (const f of ["logic.js", "groups.js", "ask.js", "who.js", "heritage.js", "sky.js", "weather.js", "find.js", "market.js", "wanted.js", "people.js", "talk.js", "cases.js", "gym.js", "hub.js", "chat.js", "safety.js", "shops.js", "usage.js", "ids.js", "barcode.js", "team.js", "watch.js", "outlines.js", "study.js", "guides.js", "studio.js", "learn.js", "quiz.js", "syllabus.js", "mindmap.js", "exams.js", "services.js", "surveys.js"]) vm.runInContext(fs.readFileSync(path.join(root, "campus/app", f), "utf8"), box);
 const A = box.CampusApp;
 const memory = () => { const m = new Map(); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v) }; };
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -526,4 +526,16 @@ test("an account stays when one of its files could not be deleted", async () => 
 test("every box of files in the database is emptied when an account is deleted", () => {
   const dir = path.join(root, "supabase/migrations"), made = fs.readdirSync(dir).flatMap((f) => [...fs.readFileSync(path.join(dir, f), "utf8").matchAll(/insert into storage\.buckets [^;]*?values \('(\w+)'/g)].map((m) => m[1]));
   const said = /C\.BOXES = (\[[^\]]*\])/.exec(fs.readFileSync(path.join(root, "campus/app/cloud.js"), "utf8"))[1]; assert.deepEqual(JSON.parse(said).sort(), made.sort());
+});
+
+test("the barcode on a student card gives the number and the way up; a card needs number, name and one proof of the university", () => {
+  const bars = [..."2112322313113121311141312212313121132331112"].map(Number), dark = []; bars.forEach((n, i) => { for (let k = 0; k < n * 3; k++) dark.push(i % 2 === 0); });
+  const L = dark.length + 120, W = 300, draw = (dir) => { const [w, h] = dir % 2 ? [W, L] : [L, W], px = new Uint8Array(w * h).fill(200); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const along = dir === 0 ? x : dir === 2 ? L - 1 - x : dir === 3 ? y : L - 1 - y, across = dir % 2 ? x : y; if (across > 90 && across < 200 && dark[along - 60]) px[y * w + x] = 40; } return A.findBarcode(px, w, h); };
+  for (const dir of [0, 1, 2, 3]) { const r = draw(dir); assert.equal(r && r.text, "41234", "direction " + dir); assert.equal(r.dir, dir); }
+  let seed = 7; const noise = new Uint8Array(400 * 300).map(() => (seed = (seed * 1103515245 + 12345) % 2147483648) % 256); assert.equal(A.findBarcode(noise, 400, 300), null);
+  assert.equal(A.cardFits("Name Asha Rani", "41234", "Asha Rani", "41234").ok, true, "a dark corner keeps nobody out");
+  assert.equal(A.cardFits("Name Asha Rani 41234 Pantnagar University", "41234", "Asha Rani", "41235").ok, false, "the barcode has the last word on the number");
+  assert.equal(A.cardFits("Name Asha Rani 41234", "41234", "Asha Rani").ok, false, "number and name alone are not a card");
+  assert.equal(A.cardFits("Name Asha Rani 41234 Father's Name Blood Group Year of Admission", "41234", "Asha Rani").ok, true);
+  assert.equal(A.cardFits("Pantnagar University Ravi Kumar", "41234", "Asha Rani", "41234").ok, false);
 });
