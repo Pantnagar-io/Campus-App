@@ -27,7 +27,7 @@ const values = (at, me) => ({
   c: ["PHY101"], who_as: ["student"], dept: ["Physics", "Chemistry"], q: ["Example", "private@", "asha"], words: ["hello there"], title: ["A new group"], why: ["study"], about_it: [""], reason: ["fake"], face: ["👍"], how: ["order", "open"], mail: [mail("bala")],
   new_title: ["Helper"], new_powers: ["{posts,people,news,ids_m}"], num: [SECRET.ashaNum, "5170499"], joined: [2025], sex: ["f", "m"], card: [""], regarding: [""], pics: ["{}"], url: [""], place: [""], year: [null], before: [null], old: [""], pic: [""], once: [null], reply_to: [null],
   e: ["https://fcm.googleapis.com/another"], "k:push_on": ["k".repeat(87)], "a:text": ["a".repeat(22)], "a:jsonb": ["{}"], t: ["000000000"], n: [at.order, "00000000-0000-4000-8000-000000000901"], shop: [at.shop, null], items: ['[{"n": "Tea", "q": 2}]'], v: ['{"name": "Mine", "kind": "food", "agreed": true, "live": true}'],
-  amount: [5], in_days: [3], days: [30], report: [at.report], seen: [true], lateral_entry: [false],
+  amount: [5], in_days: [3], days: [30], report: [at.report], seen: [true], lateral_entry: [false], version: ["2026-12-28"], age: ["adult"],
   uuid: [WHO.asha, WHO.bala, at.closed, at.offer, at.talk, at.survey], "uuid[]": [`{${Object.values(WHO)}}`], boolean: [true, false], bigint: [at.direct, at.message, at.post, at.shop], integer: [1, 30], text: ["Example", "", WHO.asha, `p.${WHO.asha}`], jsonb: ["{}"], "text[]": ["{}"], numeric: [5], "timestamp with time zone": [null],
 });
 
