@@ -483,8 +483,10 @@ test("use of the app: shares, a usual day, and the words to copy", () => {
 
 test("the market poster has an end and names only real shops", () => {
   assert.ok(Date.parse(A.MARKET_AD.until) > Date.parse("2026-12-27")); assert.equal(A.shortShop("Gupta Restaurant and Fast Food"), "Gupta");
-  const art = A.marketArt([{ name: "Gupta", food: "momo" }, { name: "Shama" }]); assert.ok(art.includes(">Gupta<") && !art.includes("undefined") && !art.includes("NaN"));
-  const m = (id, ...n) => ({ id, menu: n.map((x) => ({ n: x })) }); assert.equal(JSON.stringify(A.stallFoods([m(1, "Veg Momo", "Veg Noodle", "Egg Noodle"), m(2, "Fried Momo", "Hakka Noodle"), m(3, "Pen")])), '{"1":"noodles","2":"momo"}');
+assert.equal(A.shortShop("Cloud 9 Café by Naksh Mart"), "Cloud 9 Café");
+  const m = (id, ...n) => ({ id, menu: n.map(([n, p]) => ({ n, p })) }), l = [m(1, ["Veg Momo", 40], ["Veg Noodle", 30], ["Egg Noodle", null]), m(2, ["Fried Momo", 50]), m(3, ["Pen", 10])], f = A.stallFoods(l);
+  assert.equal(JSON.stringify(f), '{"1":"noodles","2":"momo"}'); assert.equal(A.starLine(l[0], f[1]), "Noodles from " + A.money(30)); assert.equal(A.starLine(l[2], f[3]), "");
+  const art = A.marketTiles(l.concat(m(4), m(5)).map((s) => ({ id: s.id, name: "S" + s.id, food: f[s.id], line: A.starLine(s, f[s.id]) }))); assert.equal(art.match(/class="mad-shop /g).length, 5, "every shop, not four"); assert.ok(!/undefined|NaN/.test(art));
 });
 
 test("asking to install: at most once a day, a week's rest after Not now, and never after three", () => {
