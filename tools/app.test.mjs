@@ -590,3 +590,10 @@ test("student IDs to decide: what is unusual comes first, then who waited longes
 test("the student ID screen: no number is typed, and the phone never says yes", () => {
   const t = fs.readFileSync(path.join(root, "campus/app/ids.js"), "utf8"); assert.doesNotMatch(t, /name="num"|idSave/); assert.match(t, /seen: false/); assert.doesNotMatch(t, /seen: true/);
 });
+
+test("an email address counts as proven only when Google has shown it, in the newest version of every database function", () => {
+  const dir = path.join(root, "supabase/migrations"), last = {};
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) for (const m of fs.readFileSync(path.join(dir, f), "utf8").matchAll(/create (?:or replace )?function ([\w.]+)\s*\([\s\S]*?as (\$\w*\$)([\s\S]*?)\2/gi)) last[m[1]] = m[3];
+  const trusting = Object.entries(last).filter(([, body]) => /email_confirmed_at/.test(body)); assert.ok(trusting.length >= 3);
+  for (const [name, body] of trusting) assert.match(body, /'google'/, name);
+});
