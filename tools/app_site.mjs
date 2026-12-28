@@ -9,8 +9,9 @@ import { readCampus } from "./tuktuk_site.mjs";
 export function buildApp(root, out) {
   const src = path.join(root, "campus/app");
   fs.mkdirSync(out, { recursive: true });
-  const html = fs.readFileSync(path.join(src, "index.html"), "utf8").replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g, (_, f) => "<style>\n" + fs.readFileSync(path.join(src, f), "utf8") + "</style>").replace(/<script src="([^"]+)"><\/script>/g, (_, s) =>
-    "<script>\n" + fs.readFileSync(path.join(src, s), "utf8").replaceAll("</script", "<\\/script") + "\n</script>");
+  const files = [], page = fs.readFileSync(path.join(src, "index.html"), "utf8").replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g, (_, f) => "<style>\n" + fs.readFileSync(path.join(src, f), "utf8") + "</style>").replace(/<script src="([^"]+)"><\/script>/g, (_, s) => { const js = fs.readFileSync(path.join(src, s), "utf8").replaceAll("</script", "<\\/script"); files.push([path.basename(s), js]); return "<script>\n" + js + "\n</script>"; });
+  // The crash alarm (campus/app/crash.js) says which file broke: here is the line on which each of them begins. The version is also the one in sw.js.
+  const version = crypto.createHash("sha256").update(page).digest("hex").slice(0, 12), html = stamp(page, files, version);
   fs.writeFileSync(path.join(out, "index.html"), html);
   for (const f of ["manifest.json", "icon-192.png", "icon-512.png", "logo-poster-192.png", "logo-poster-512.png", "logo-poster-mask.png", "badge.png", "anek.woff2", "inter.woff2", "shot-home.jpg", "shot-exams.jpg", "shot-market.jpg", "scene.jpg", "sun.webp", "bark-semal.webp", "bark-poplar.webp", "bark-jarul.webp", "ringal.webp", "ringal.svg", "field.webp", "dawn.webp", "dawn-cut.webp", "day.webp", "og-poster.jpg", "club.jpg", "campus.jpg", "campus.mp4", "demo-bike.webp", "demo-mehndi.webp", "demo-guitar.webp", "demo-mic.webp", "demo-boards.webp", "demo-wall.webp"]) fs.copyFileSync(path.join(src, f), path.join(out, f));
   fs.writeFileSync(path.join(out, "town.json"), JSON.stringify(cutTown(readCampus(root))));
@@ -19,9 +20,16 @@ export function buildApp(root, out) {
   for (const g of readGuides(root)) fs.writeFileSync(path.join(out, "guides", g.code + ".json"), JSON.stringify(g));
   // Readers for photos and PDFs: fetched only when someone adds an outline from a file.
   fs.cpSync(path.join(src, "read"), path.join(out, "read"), { recursive: true });
-  const version = crypto.createHash("sha256").update(html).digest("hex").slice(0, 12);
   fs.writeFileSync(path.join(out, "sw.js"), fs.readFileSync(path.join(src, "sw.js"), "utf8").replace("__VERSION__", version));
   console.log(`site/app/  ${(html.length / 1e3).toFixed(0)} kB, version ${version}`);
+}
+
+// Writes the version and the first line of every file ("logic.js:120,groups.js:300") into the finished page, on lines that were there already.
+export function stamp(page, files, version) {
+  for (const k of ['"__VERSION__"', '"__FILES__"']) if (page.split(k).length !== 2) throw new Error("The crash alarm is not as expected: " + k);
+  let at = 0, line = 1;
+  const starts = files.map(([name, js]) => { const i = page.indexOf(js, at); line += page.slice(at, i).split("\n").length - 1; at = i; return name + ":" + line; });
+  return page.replace('"__VERSION__"', JSON.stringify(version)).replace('"__FILES__"', JSON.stringify(starts.join()));
 }
 
 // The part of campus that the weather screen flies over (campus/app/weather.js looks south from x -330, z -668): outlines with the
