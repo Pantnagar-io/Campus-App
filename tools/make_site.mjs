@@ -34,6 +34,6 @@ if (fs.existsSync(path.join(next, "index.html"))) {
 buildTukTuk(root, path.join(site, "tuktuk"));
 // the Pantnagar Campus app under /app/
 buildApp(root, path.join(site, "app"));
-// Privacy policy and terms: plain pages outside the app, so that Google and anyone else can read them without logging in.
-for (const f of ["privacy.html", "terms.html"]) fs.copyFileSync(path.join(root, "campus/legal", f), path.join(site, f));
+// Privacy policy, terms and how to delete an account (Google Play asks for its address): plain pages outside the app, so that Google and anyone else can read them without logging in.
+for (const f of ["privacy.html", "terms.html", "delete-account.html"]) fs.copyFileSync(path.join(root, "campus/legal", f), path.join(site, f));
 for (const f of ["index.html", "area/index.html"]) console.log(`site/${f}  ${(fs.statSync(path.join(site, f)).size / 1e6).toFixed(2)} MB`);
