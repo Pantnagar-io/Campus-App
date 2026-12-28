@@ -495,3 +495,35 @@ test("asking to install: at most once a day, a week's rest after Not now, and ne
   for (const [k, m] of Object.entries(A.MOMENTS)) for (const f of Object.values(m)) for (const n of ["", "Asha"]) assert.doesNotMatch(f(n).join(" "), /undefined|ready|guide/, k);
   assert.equal(A.MOMENTS.reply.app("Asha")[0], "Know when Asha replies"); assert.equal(A.MOMENTS.reply.app("")[0], "Know when they reply");
 });
+
+// A pretend server: `files` holds what is in each box, `broken` names a box that answers with an error, `stuck` one that keeps its files.
+const pretend = async ({ files, broken = "", stuck = "" }) => {
+  const uid = "00000000-0000-4000-8000-000000000001", did = [], keep = memory();
+  keep.setItem("pantnagar-app:v1:session", JSON.stringify({ access: "t", refresh: "r", until: Date.now() + 9e6, uid, email: "" }));
+  const answer = (v, status = 200) => ({ ok: status < 400, status, json: async () => v, text: async () => JSON.stringify(v) });
+  const fetch = async (url, o = {}) => {
+    if (url.endsWith("config.json")) return answer({ supabaseUrl: "https://example.supabase.co", supabaseAnonKey: "k" });
+    const list = /object\/list\/(\w+)$/.exec(url), drop = /object\/(\w+)$/.exec(url), body = o.body ? JSON.parse(o.body) : {};
+    if (list) { if (list[1] === broken) return answer({ message: "try later" }, 500); if (!files[list[1]]) return answer({ message: "Bucket not found" }, 400); assert.equal(body.prefix, uid); return answer(files[list[1]].slice(0, body.limit).map((name) => ({ name }))); }
+    if (drop && o.method === "DELETE") { for (const p of body.prefixes) assert.ok(p.startsWith(uid + "/")); if (drop[1] !== stuck) files[drop[1]] = files[drop[1]].filter((n) => !body.prefixes.includes(`${uid}/${n}`)); return answer([]); }
+    did.push(url.split("/").pop()); return answer(null);
+  };
+  const w = { location: { protocol: "https:", href: "https://example.org/app/" }, localStorage: { ...keep, removeItem: (k) => keep.m.delete(k) }, fetch, Blob, URL, URLSearchParams, crypto: globalThis.crypto, navigator: {}, console, setTimeout, clearTimeout };
+  w.window = w; vm.createContext(w); for (const f of ["logic.js", "cloud.js"]) vm.runInContext(fs.readFileSync(path.join(root, "campus/app", f), "utf8"), w);
+  return { C: w.CampusApp.cloud, did, files };
+};
+test("deleting an account takes every file with it first, also more than a thousand", async () => {
+  const p = await pretend({ files: { cards: ["c.jpg"], offers: ["face-1.jpg"], study: ["s.pdf"], talk: Array.from({ length: 1203 }, (_, i) => i + ".jpg"), chat: ["old.jpg"] } });
+  await p.C.deleteMe(); assert.deepEqual(Object.values(p.files).flat(), []); assert.equal(p.did.at(-1), "delete_me"); assert.equal(p.C.session, null);
+  const older = await pretend({ files: { offers: ["a.jpg"] } }); await older.C.deleteMe(); assert.equal(older.did.at(-1), "delete_me", "a database without the newer boxes");
+});
+test("an account stays when one of its files could not be deleted", async () => {
+  for (const o of [{ broken: "cards" }, { broken: "talk" }, { stuck: "study" }]) {
+    const p = await pretend({ files: { cards: ["c.jpg"], offers: [], study: ["s.pdf"], talk: ["t.jpg"], chat: [] }, ...o });
+    await assert.rejects(p.C.deleteMe()); assert.ok(!p.did.includes("delete_me")); assert.ok(p.C.session, "still logged in, to try again");
+  }
+});
+test("every box of files in the database is emptied when an account is deleted", () => {
+  const dir = path.join(root, "supabase/migrations"), made = fs.readdirSync(dir).flatMap((f) => [...fs.readFileSync(path.join(dir, f), "utf8").matchAll(/insert into storage\.buckets [^;]*?values \('(\w+)'/g)].map((m) => m[1]));
+  const said = /C\.BOXES = (\[[^\]]*\])/.exec(fs.readFileSync(path.join(root, "campus/app/cloud.js"), "utf8"))[1]; assert.deepEqual(JSON.parse(said).sort(), made.sort());
+});

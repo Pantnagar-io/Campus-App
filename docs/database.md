@@ -20,7 +20,7 @@ The secret (`service_role`) key must never be in this repository. The build stop
 | Study | `study_papers`, `study_reports`, `class_papers`, `guide_reviews` |
 | Running the app | `team`, `team_invites`, `team_log`, `team_mail`, `notices`, `surveys`, `survey_answers`, `feedback`, `push_subs` |
 
-Files are in five buckets. `cards`, `chat` and `study` are private. Files in `offers` and `talk` open for anyone who has their address.
+Files are in five buckets. `cards`, `chat` and `study` are private. Files in `offers` and `talk` open for anyone who has their address. **Deleting an account empties all five first** (`C.BOXES` in `cloud.js`), because afterwards nobody may delete those files. Add a new bucket there too.
 
 What this means for a person, in plain words: the [privacy policy](https://pantnagar-io.github.io/Campus-App/privacy.html). **Change it in the same commit** when you store something new.
 

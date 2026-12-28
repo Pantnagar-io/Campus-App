@@ -92,6 +92,8 @@ They show an idea on one phone. No office is connected.
 | **Android app with native parts** (Capacitor) | The same screens, plus location that keeps working when a driver locks the phone | Android tools, a signing key, new code for background location, a privacy policy; Google reviews background location | As above |
 | **iPhone app** | App Store listing | A Mac, an Apple developer account; Apple often refuses apps that only show a website | Apple's yearly fee |
 
+Google Play asks for a page where people can delete their account without the app: [`delete-account.html`](https://pantnagar-io.github.io/Campus-App/delete-account.html), made from `campus/legal/`. Change it together with the privacy policy.
+
 Suggested order: install from the browser now; a Capacitor app for **drivers** only if the field test shows that locked phones are the real problem.
 
 ## Logo and pictures
