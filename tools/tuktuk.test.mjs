@@ -74,3 +74,8 @@ test("old links keep working", () => {
   const b = { location: { hash: "" }, navigator: { userAgent: "" }, URLSearchParams }; b.window = b; vm.createContext(b); vm.runInContext(read("campus/tuktuk/uiOverlay.js"), b); const h = (s) => JSON.parse(JSON.stringify(b.TukTuk.parseHash(s)));
   assert.deepEqual(h("#student"), { role: "student", auto: "" }); assert.deepEqual(h("#student?demo"), { role: "student", auto: "" }); assert.deepEqual(h("#driver?auto=uk06%20TA%201234"), { role: "driver", auto: "UK06 TA 1234" }); assert.equal(h("#home"), null);
 });
+
+test("outside the campus only when the phone is sure enough", () => {
+  assert.equal(geo.outside(29.02, 79.49, 10), false); assert.equal(geo.outside(28.6139, 77.209, 20), true); assert.equal(geo.outside(29.06, 79.49, 10), true);
+  assert.equal(geo.outside(29.06, 79.49, 5000), false, "a rough position just beyond the edge says nothing"); assert.equal(geo.inside(29.06, 79.49), false);
+});

@@ -48,7 +48,8 @@ test("watch gives the state at once and then only changes, and stops", async () 
 });
 test("the internet goes and comes back", async () => {
   const p = phone(); p.state = { ride: ride("accepted") }; p.rides.watch(p.hear); await p.settle(); const good = p.answer; p.answer = offline; await p.pass(5);
-  assert.deepEqual([p.says.at(-1)[0].state, p.says.at(-1)[1].live], ["accepted", false], "the last known state stays, marked"); const n = p.calls.length; await p.pass(120); assert.ok(p.calls.length - n <= 10, "not every second");
+  assert.deepEqual([p.says.at(-1)[0].state, p.says.at(-1)[1].live], ["accepted", false], "the last known state stays, marked"); let n = p.calls.length; await p.pass(120); assert.ok(p.calls.length - n <= 26, "not every second"); p.answer = good; n = p.t; await p.pass(5); assert.equal(p.says.at(-1)[1].live, true, "in a ride it is back within five seconds, also when the phone does not say so"); p.answer = offline; await p.pass(5);
+  const idle = phone(); idle.rides.watch(idle.hear); await idle.settle(); idle.answer = offline; await idle.pass(30); n = idle.calls.length; await idle.pass(120); assert.ok(idle.calls.length - n <= 10, "seldom when nothing is going on");
   p.answer = good; p.state = { ride: ride("arrived") }; p.on.online(); await p.settle(); assert.deepEqual([p.says.at(-1)[0].state, p.says.at(-1)[1].live], ["arrived", true]);
   p.on.offline(); assert.equal(p.says.at(-1)[1].live, false);
   const q = phone({ server: offline }); q.rides.watch(q.hear); await q.settle(); assert.deepEqual(q.says, [[null, { live: false, known: false }]], "opened without internet");
@@ -119,6 +120,11 @@ test("nothing is sent while the page is not on the screen, and the state comes b
 test("a phone that stands still counts for ten minutes, broken positions never", async () => {
   const p = phone(); p.duty = { ...p.duty, duty: true }; p.rides.watchDriver(p.hear); await p.settle(); for (const bad of [null, {}, { lat: "29", lng: 79 }, { lat: NaN, lng: 79 }, { lat: 100, lng: 79 }]) await p.rides.here(bad); assert.ok(p.calls.every((c) => !("lat" in c.args)));
   await p.rides.here({ lat: 29.02, lng: 79.49, heading: null, speed: null }); await p.pass(590); assert.equal(p.calls.at(-1).args.lat, 29.02); await p.pass(20); assert.ok(!("lat" in p.calls.at(-1).args));
+});
+test("a driver who leaves the campus: the server hears it once at once, and never where they are", async () => {
+  const p = phone(); p.duty = { ...p.duty, duty: true }; p.rides.watchDriver(p.hear); await p.settle(); await p.rides.here({ lat: 29.02, lng: 79.49 }); let n = p.calls.length;
+  await p.rides.away(); assert.equal(p.calls.length, n + 1); assert.deepEqual([p.calls.at(-1).args.lat, p.calls.at(-1).args.lng], [0, 0]); n = p.calls.length; for (let i = 0; i < 16; i++) { await p.pass(1); await p.rides.away(); } assert.equal(p.calls.length - n, 2); assert.ok(p.calls.slice(n).every((c) => c.args.lat === 0), "the old place is not sent again");
+  await p.rides.here({ lat: 29.03, lng: 79.49 }); await p.pass(8); assert.equal(p.calls.at(-1).args.lat, 29.03);
 });
 test("here() works without a watching screen and never fails", async () => {
   const p = phone(); p.duty = { ...p.duty, duty: true }; for (let i = 0; i < 30; i++) { await p.rides.here({ lat: 29.02, lng: 79.49 }); await p.pass(1); } assert.equal(p.calls.filter((c) => c.args.lat).length, 4);

@@ -8,7 +8,7 @@
   const q = typeof location === "undefined" ? null : new URLSearchParams(location.search);
   if (!q || !q.has("fake") || !["localhost", "127.0.0.1"].includes(location.hostname)) return;
   const TT = (window.TukTuk = window.TukTuk || {}), RUN = q.get("run") || localStorage.getItem("tuktuk-run") || "1", DB = "tuktuk-fake-" + RUN, CASE = q.get("case") || "", SPEED = Math.max(1, Math.min(20, +q.get("speed") || 1)), GPS = q.get("gps") || "";
-  // alone: the other side is made up. nobody: no driver. refuse: every driver says no. cancels: the other side cancels. lost: internet lost for 12 s in a ride.
+  // alone: the other side is made up. nobody: no driver. refuse: every driver says no. cancels: the other side cancels. lost: this phone's internet is lost for 20 s in a ride.
   // closed: booking is not open yet. adult: the age has not been said.
   // new, waiting, stopped: the driver's approval. out: not logged in. blocked: a blocked account.
   const now = () => Date.now(), iso = (t = now()) => new Date(t).toISOString(), OPEN = ["searching", "accepted", "arrived", "riding"], fail = (code, say) => Object.assign(new Error(say), { code, say });
@@ -51,7 +51,7 @@
       if (r.state === "searching") {
         if (age > 180e3 / SPEED) { end(r, "nobody"); continue; }
         if (r.offer && t > r.offer.until) { r.tried.push(r.offer.driver); r.offer = null; }
-        if (!r.offer) { const busy = new Set(d.rides.filter((o) => OPEN.includes(o.state)).flatMap((o) => [o.driver, o.offer && o.offer.driver])), c = d.drivers.filter((y) => y.on && y.state === "ok" && !busy.has(y.id) && !r.tried.includes(y.id)).sort((a, b) => a.bot - b.bot || metres(a, r.from) - metres(b, r.from))[0]; if (c) r.offer = { id: r.id + "-" + c.id, driver: c.id, until: t + 20e3, at: t }; }
+        if (!r.offer) { const busy = new Set(d.rides.filter((o) => OPEN.includes(o.state)).flatMap((o) => [o.driver, o.offer && o.offer.driver])), c = d.drivers.filter((y) => y.on && !y.out && y.state === "ok" && !busy.has(y.id) && !r.tried.includes(y.id)).sort((a, b) => a.bot - b.bot || metres(a, r.from) - metres(b, r.from))[0]; if (c) r.offer = { id: r.id + "-" + c.id, driver: c.id, until: t + 20e3, at: t }; }
         else { const y = d.drivers.find((o) => o.id === r.offer.driver); if (y.bot && t - r.offer.at > 3000) { if (CASE === "refuse") { r.tried.push(y.id); r.offer = null; } else { r.state = "accepted"; r.driver = y.id; r.offer = null; r.accepted_at = iso(); } } }
       } else if (x && x.bot) {
         if (r.state === "accepted") { if (CASE === "cancels" && t - Date.parse(r.accepted_at) > 6000) end(r, "cancelled", "driver", "टुक-टुक खराब है / My tuk-tuk broke down"); else if (drive(x, r.from, dt)) { r.state = "arrived"; r.arrived_at = iso(); } }
@@ -64,7 +64,7 @@
     if (ROLE() === "driver" && geo && ["alone", "cancels", "refuse", "lost"].includes(CASE) && m.on && m.state === "ok" && !d.rides.some((r) => OPEN.includes(r.state)) && t - Math.max(last ? Date.parse(last.ended_at || last.asked_at) : 0, m.since || 0) > 5000) { const P = geo.popular, p = (i) => { const o = P[i % P.length], [lat, lng] = geo.toLL(o.x, o.z); return { lat, lng, name: o.name }; }; ask(d, "bot", "Asha Bisht", 4.9, { from: p(had.length + 4), to: p(had.length), people: 2 }); }
   }
   const ROLE = () => (/^#driver/.test(location.hash) ? "driver" : /^#student/.test(location.hash) || !location.hash ? "student" : "");
-  const forStudent = (d, r) => { const x = driverOf(d, r); return { ...r, rider: null, offer: undefined, tried: undefined, who: undefined, wrong: undefined, driver: x ? { name: x.name.split(" ")[0], tag: x.tag, rating: x.rating, ...(["accepted", "arrived", "riding"].includes(r.state) && now() - x.at < 120e3 ? { lat: x.lat, lng: x.lng, heading: x.heading, at: iso(x.at) } : { lat: null, lng: null, heading: null, at: null }) } : null }; };
+  const forStudent = (d, r) => { const x = driverOf(d, r); return { ...r, rider: null, offer: undefined, tried: undefined, who: undefined, wrong: undefined, driver: x ? { name: x.name.split(" ")[0], tag: x.tag, rating: x.rating, ...(["accepted", "arrived", "riding"].includes(r.state) && now() - x.at < 120e3 && !x.out ? { lat: x.lat, lng: x.lng, heading: x.heading, at: iso(x.at) } : { lat: null, lng: null, heading: null, at: null }) } : null }; };
   const forDriver = (d, r) => ({ ...forStudent(d, r), code: null, rider: { name: r.rider.name.split(" ")[0], rating: r.rider.rating } });
   const showing = (r) => OPEN.includes(r.state) || now() - Date.parse(r.ended_at) < 600e3, mine = (d) => { const l = d.rides.filter((r) => r.who === "s1" && showing(r)); return l.length ? forStudent(d, l[l.length - 1]) : null; };
   const get = (d, id, ...st) => { const r = d.rides.find((o) => o.id === id); if (!r || !st.includes(r.state)) throw fail("gone", "This ride is over. / यह सवारी खत्म हो चुकी है।"); return r; };
@@ -75,7 +75,7 @@
   const watch = (read) => (fn) => { let was = "", last = null; const go = () => { if (!cache.v) return; const live = !offline(); if (live) last = read(load()); const s = JSON.stringify([last, live], (k, v) => (k === "left" ? undefined : v)); if (s === was) return; was = s; fn(live || last ? last : read({ drivers: [{}], rides: [] }), { live }); }; subs.add(go); setTimeout(go, 150); return () => subs.delete(go); };
   if (typeof indexedDB !== "undefined") change(() => {});
   setInterval(() => { if (!offline()) change(() => {}); subs.forEach((f) => f()); }, 1000);
-  if (CASE === "lost") { let once = false; subs.add(() => { if (once || !load().rides.some((r) => r.state === "accepted")) return; once = true; setTimeout(() => TT.fake.offline(12e3), 3000); }); }
+  if (CASE === "lost") { let once = false; subs.add(() => { if (once || !load().rides.some((r) => r.state === "accepted")) return; once = true; setTimeout(() => TT.fake.offline(20e3), 3000); }); }
   if (CASE && ["new", "waiting", "stopped"].includes(CASE)) change((d) => { const m = d.drivers[0]; m.state = { new: "none", waiting: "waiting", stopped: "stopped" }[CASE]; m.on = false; m.note = CASE === "stopped" ? "Please bring your papers to the office." : ""; });
 
   const cancel = (by) => (id, why) => say((d) => { end(get(d, id, "searching", "accepted", "arrived"), "cancelled", by, why); });
@@ -83,8 +83,8 @@
   const isDriver = () => ROLE() === "driver";
   TT.rides = {
     fake: true, signedIn: () => CASE !== "out",
-    quote: ({ from, to }) => say((d) => { const m = metres(from, to) * 1.3; return { km: +(m / 1000).toFixed(1), minutes: Math.max(1, Math.round(m / 250)), drivers: d.drivers.filter((x) => x.on && x.state === "ok").length, wait: Math.min(...d.drivers.filter((x) => x.on && x.state === "ok").map((x) => Math.ceil(metres(x, from) / 250) || 1), 99) % 99 || null }; }),
-    nearby: () => say((d) => d.drivers.filter((x) => x.on && x.state === "ok" && !d.rides.some((r) => r.driver === x.id && OPEN.includes(r.state))).map((x) => ({ lat: +x.lat.toFixed(3), lng: +x.lng.toFixed(3), heading: null }))),
+    quote: ({ from, to }) => say((d) => { const m = metres(from, to) * 1.3; return { km: +(m / 1000).toFixed(1), minutes: Math.max(1, Math.round(m / 250)), drivers: d.drivers.filter((x) => x.on && !x.out && x.state === "ok").length, wait: Math.min(...d.drivers.filter((x) => x.on && !x.out && x.state === "ok").map((x) => Math.ceil(metres(x, from) / 250) || 1), 99) % 99 || null }; }),
+    nearby: () => say((d) => d.drivers.filter((x) => x.on && !x.out && x.state === "ok" && !d.rides.some((r) => r.driver === x.id && OPEN.includes(r.state))).map((x) => ({ lat: +x.lat.toFixed(3), lng: +x.lng.toFixed(3), heading: null }))),
     ask: (v) => say((d) => { if (CASE === "blocked") throw fail("blocked", "Your account is blocked from asking for rides. Write to the team."); old(d); if (shut(d)) throw fail("closed", "Booking is not open yet."); const now1 = d.rides.find((r) => r.who === "s1" && OPEN.includes(r.state)); if (now1) return forStudent(d, now1); return forStudent(d, ask(d, "s1", "Kavya Joshi", 4.7, v)); }),
     mine: () => say(mine), watch: watch(mine), cancel: (id, why) => cancel(isDriver() ? "driver" : "student")(id, why),
     rate: (id, stars) => say((d) => { const r = get(d, id, "done"); r[isDriver() ? "stars_rider" : "stars_driver"] = stars; }),
@@ -95,7 +95,8 @@
     testers: () => say((d) => d.testers), setTester: (id, on) => say((d) => { d.testers = d.testers.filter((x) => x.id !== id); const x = d.drivers.find((o) => o.id === id); if (on) d.testers.push({ id, name: x ? x.name : "Kavya Joshi", at: iso() }); }),
     apply: ({ name, tag }) => say((d) => { old(d); Object.assign(d.drivers[0], { name, tag, state: "waiting", note: "", asked_at: iso() }); }),
     duty: (on, phone) => say((d) => { const m = d.drivers[0]; if (m.state !== "ok") throw fail("not_driver", "You are not approved. / अभी मंज़ूरी नहीं।"); Object.assign(m, { on, phone: on ? phone : null, at: now(), since: now() }); }),
-    here: (p) => say((d) => { Object.assign(d.drivers[0], { lat: p.lat, lng: p.lng, heading: p.heading || 0, at: now() }); }),
+    here: (p) => say((d) => { Object.assign(d.drivers[0], { lat: p.lat, lng: p.lng, heading: p.heading || 0, out: false, at: now() }); }),
+    away: () => say((d) => { Object.assign(d.drivers[0], { out: true, at: now() }); }),
     watchDriver: watch(drv),
     answer: (id, yes) => say((d) => { const r = d.rides.find((o) => o.state === "searching" && o.offer && o.offer.id === id); if (!r) throw fail("gone", "This ride is gone. / यह सवारी चली गई।"); if (yes) Object.assign(r, { state: "accepted", driver: "d1", offer: null, accepted_at: iso() }); else { r.tried.push("d1"); r.offer = null; if (r.who === "bot") end(r, "nobody"); } }),
     arrived: (id) => say((d) => { Object.assign(get(d, id, "accepted"), { state: "arrived", arrived_at: iso() }); }),

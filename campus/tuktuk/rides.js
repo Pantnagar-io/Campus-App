@@ -115,7 +115,7 @@
         clock(v.now); const t = Date.parse(v.now); if (t < seen) return pick(local(v));   // an older answer that came late
         seen = t; state = pick(local(v)); live = true; bad = 0; tell(); return state;
       };
-      const plan = () => { unwait(timer); if (!heard.size) return; const s = bad ? Math.min(20, 2 ** bad) : pace(state); if (s) timer = wait(quiet, s * 1000); };
+      const plan = () => { unwait(timer); if (!heard.size) return; const p = pace(state), s = bad ? Math.min(p && p <= PACE.duty ? 5 : 20, 2 ** bad) : p; if (s) timer = wait(quiet, s * 1000); };
       const ask = () => {
         if (busy) return busy;
         unwait(timer);
@@ -188,6 +188,8 @@
         const s = driver.state; if (hidden() || !read() || (s && !s.duty) || (!first && Math.abs(now() - sent) < (s ? beat(s) : PACE.duty) * 1000)) return;
         try { if (!s) await driver.ask(); if (driver.state.duty) await driver.ask(); } catch { /* the loop tries again */ }
       },
+      // The driver left the campus. The server hears only that, not where: 0, 0 is outside, so it forgets the last place and offers no rides.
+      away: async () => { const was = spot; spot = { t: now(), v: { lat: 0, lng: 0, heading: null, speed: null } }; const s = driver.state; if ((was && !was.v.lat && !was.v.lng) || hidden() || !read() || (s && !s.duty)) return; try { await driver.ask(); } catch { /* the loop tries again */ } },
       watchDriver: driver.watch,
       answer: (offer, yes) => D("answer", { offer, yes: !!yes }),
       arrived: async (id) => (await D("arrived", { ride: id })).ride,

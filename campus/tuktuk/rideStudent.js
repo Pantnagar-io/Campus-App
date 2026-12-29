@@ -57,7 +57,7 @@
       const recent = (kept.get("places") || []).slice(0, 2);
       if (!signed()) { u.draw("login", `<h2>Get a tuk-tuk</h2><p>Say where to. The nearest free driver comes to you.</p><a class="tt-big" href="../app/#home">Log in</a><p class="tt-cash">${CASH}</p><div class="tt-foot"><button data-a="driver" lang="hi">ड्राइवर? / Driver?</button></div>`, acts); return; }
       if (S.closed) { u.draw("closed", `<h2>Tuk-tuk booking is not open yet</h2><p>Drivers can already sign up. When it opens, you say where to, and the nearest free one comes to you.</p><p class="tt-cash">${CASH}</p><div class="tt-act"><button data-a="look">Check again</button></div><div class="tt-foot"><button data-a="driver" lang="hi">ड्राइवर? / Driver?</button></div>`, acts); return; }
-      u.draw("home" + JSON.stringify([recent, S.from || S.mine]), `<button class="tt-where" data-a="where">${I.find}Where to?<i>${I.clock}Now</i></button><ul class="tt-rows">${recent.map((p, i) => row("r" + i, I.clock, p.name, "", far(...u.xz(p)))).join("")}${geo.popular.filter((p) => !recent.some((q) => q.name === p.name)).slice(0, 3 - Math.min(2, recent.length)).map((p) => row("p" + geo.popular.indexOf(p), I.place, p.label, p.label === p.name ? "" : p.name, far(p.x, p.z))).join("")}</ul><div class="tt-foot"><p class="tt-free"><i></i><span data-free></span></p><button data-a="driver" lang="hi">ड्राइवर? / Driver?</button></div>`,
+      u.draw("home" + !!S.out + JSON.stringify([recent, S.from || S.mine]), `${S.out ? '<p class="tt-cash" style="margin-top:0 !important"><b>You are outside Pantnagar.</b> Rides run only on the campus. You can still book one from a place there.</p>' : ""}<button class="tt-where" data-a="where">${I.find}Where to?<i>${I.clock}Now</i></button><ul class="tt-rows">${recent.map((p, i) => row("r" + i, I.clock, p.name, "", far(...u.xz(p)))).join("")}${geo.popular.filter((p) => !recent.some((q) => q.name === p.name)).slice(0, 3 - Math.min(2, recent.length)).map((p) => row("p" + geo.popular.indexOf(p), I.place, p.label, p.label === p.name ? "" : p.name, far(p.x, p.z))).join("")}</ul><div class="tt-foot"><p class="tt-free"><i></i><span data-free></span></p><button data-a="driver" lang="hi">ड्राइवर? / Driver?</button></div>`,
         { ...acts, ...Object.fromEntries(recent.map((p, i) => ["r" + i, () => goTo(p)])), ...Object.fromEntries(geo.popular.map((p, i) => ["p" + i, () => goTo(u.place(p.x, p.z, p.name))])) });
     }
     function moveMap() {
@@ -74,7 +74,7 @@
       if (st === "searching") u.draw(k, `<h2>Looking for a tuk-tuk</h2><div class="tt-look"><i></i></div><p><b>${esc(r.from.name)} → ${esc(r.to.name)}</b></p><p class="dim">The nearest free driver is asked first, then the next. This takes up to 3 minutes. <span data-since></span></p><div class="tt-quiet"><button class="stop" data-a="stop">Cancel</button></div>`, acts);
       else if (st === "accepted") u.draw(k, `<h2><span data-pick></span><small data-away></small></h2>${plate(r)}<div class="tt-more">${driver(r)}${code(r)}${help(true)}</div>`, acts);
       else if (st === "arrived") u.draw(k, `<h2>Your tuk-tuk is here<small>Check the number, then get in.</small></h2>${plate(r)}${code(r, true)}<div class="tt-more">${driver(r)}${help(true)}</div>`, acts);
-      else if (st === "riding") u.draw(k, `<h2><span data-eta></span><small>${esc(r.to.name)}</small></h2><div class="tt-bar2" role="progressbar" aria-label="How far the ride is" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="tt-more">${driver(r, true)}<p class="tt-cash">${CASH}</p><div class="tt-act" data-late hidden><button data-a="over">We are there</button></div>${help()}</div>`, acts);
+      else if (st === "riding") u.draw(k, `<h2><span data-eta></span><small data-on>${esc(r.to.name)}</small></h2><div class="tt-bar2" role="progressbar" aria-label="How far the ride is" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="tt-more">${driver(r, true)}<p class="tt-cash">${CASH}</p><div class="tt-act" data-late hidden><button data-a="over">We are there</button></div>${help()}</div>`, acts);
       else if (st === "done") { u.draw(k, `<h2>You are there</h2><p class="tt-cash">${CASH}</p><h3 style="text-align:center">How was the ride${r.driver ? " with " + esc(first(r.driver.name)) : ""}?</h3><div class="tt-stars"></div><button class="tt-big" data-a="rate">Done</button>${help()}`, acts); const b = u.$(".tt-stars"); if (b && !b.children.length) u.stars(b, (n) => { S.stars = n; }); }
       else if (st === "nobody") u.draw(k, `<h2>No driver took the ride</h2><p>Nobody is free just now. You can ask again, or start from a busier place, such as a market or a gate.</p><button class="tt-big" data-a="again">Ask again</button><div class="tt-act"><button data-a="change">Change places</button><button data-a="close">Close</button></div>`, acts);
       else if (st === "cancelled") { const who = r.cancelled_by, by = who && who !== "student"; u.draw(k, `<h2>${who === "driver" ? "The driver cancelled" : who === "team" ? "The team ended this ride" : who === "time" ? "The ride did not start" : "Ride cancelled"}</h2>${by && r.why ? `<p class="tt-cash" lang="hi">${esc(r.why)}</p>` : ""}<p>${who === "time" ? "Nothing happened for an hour, so it was closed. You pay nothing." : by ? "Sorry. You pay nothing. Ask again and the next driver is asked." : "You pay nothing."}</p>${by ? '<button class="tt-big" data-a="again">Ask again</button>' : ""}<div class="tt-act">${by ? '<button data-a="report">Report a problem</button>' : ""}<button data-a="close">Close</button></div>`, acts); }
@@ -114,15 +114,16 @@
       const c = car();
       if (["accepted", "arrived", "riding"].includes(r.state)) {
         if (c) {
-          const [x, z] = u.xz(c), age = c.at ? (now - Date.parse(c.at)) / 1000 : 0, d = u.road(c, goal(r)), old = age > 45;
+          const [x, z] = u.xz(c), age = c.at ? (now - Date.parse(c.at)) / 1000 : 0, d = u.road(c, goal(r)), old = age > 45, mute = age > 15 && S.live, gap = agoText(age).replace(" ago", "");
           u.mark("car", { kind: "tuk", cls: old ? "old" : "mine", x, z, heading: c.heading, ms: 4500, tag: old ? "Last seen " + agoText(age) : r.driver.tag });
           const min = TT.etaMin(d, 0);
           u.text("[data-pick]", old ? "Pick-up soon" : d < 60 ? "Pick-up now" : `Pick-up in ${min} min`);
-          u.text("[data-away]", old ? `No new position for ${agoText(age).replace(" ago", "")}` : `${TT.metres(d)} away`);
+          u.text("[data-away]", !S.live ? "Last known position" : mute ? `No signal from the driver's phone for ${gap}. Your ride goes on.` : `${TT.metres(d)} away`);
           u.text("[data-eta]", old ? "On the way" : d < 60 ? "Arriving now" : "Arrival " + new Date(now + min * 60e3).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }));
+          u.text("[data-on]", S.live && mute ? `No signal from the driver's phone for ${gap}. Your ride goes on.` : r.to.name);
           const bar = u.$(".tt-bar2"); if (bar) { const v = Math.max(3, Math.min(100, Math.round(100 * (1 - d / Math.max(1, S.whole || d))))); bar.firstChild.style.width = v + "%"; bar.setAttribute("aria-valuenow", v); }
           const step = Math.round(x / 40) + "," + Math.round(z / 40); if (S.at !== step) { S.at = step; follow(); }
-        } else { u.mark("car", null); u.text("[data-pick]", "Pick-up soon"); u.text("[data-eta]", "On the way"); u.text("[data-away]", "Waiting for the driver's position"); }
+        } else { u.mark("car", null); u.text("[data-pick]", "Pick-up soon"); u.text("[data-eta]", "On the way"); u.text("[data-on]", S.live ? "No signal from the driver's phone. Your ride goes on." : r.to.name); u.text("[data-away]", S.live ? "No signal from the driver's phone. Your ride goes on." : "Last known position"); }
       }
     }
     const netLine = () => u.net(navigator.onLine !== false && S.live ? "" : inRide() ? "No internet. This is the last we know. Your ride goes on." : "No internet. You can ask when it is back.");
@@ -135,9 +136,10 @@
     // --- Doing things ---
     const me = (p) => u.mark("me", { kind: "me", x: p.x, z: p.z, tag: "You" });
     async function locate(quiet) {
-      const p = await u.locate(quiet); if (S.gone) return null;
-      me(p); S.rough = p.acc > 150 ? Math.round(p.acc / 50) * 50 : 0; S.mine = p;
-      if (!S.rough) S.from = u.place(p.x, p.z, "", true);
+      let p; try { p = await u.locate(quiet); } catch (e) { if (e.out && !S.gone) { if (S.from && S.from === S.auto) S.from = null; S.out = true; S.mine = null; u.mark("me", null); } throw e; }
+      if (S.gone) return null;
+      S.out = false; me(p); S.rough = p.acc > 150 ? Math.round(p.acc / 50) * 50 : 0; S.mine = p;
+      if (!S.rough) S.from = S.auto = u.place(p.x, p.z, "", true);
       return p;
     }
     const startMap = (which) => { edit = which; const p = which === "from" ? S.from || S.mine : S.to, xz = p ? (p.lat ? u.xz(p) : [p.x, p.z]) : [-330, -250]; S.step = "map"; show(); u.layout(); map.focus({ x: xz[0], z: xz[1], dist: 520 }); paint(); };
@@ -209,7 +211,7 @@
     async function aim(quiet) {
       if (inRide()) { map.focus({ x: map.cam.x, z: map.cam.z }); if (car()) follow(); else { const [x, z] = u.xz(S.ride.from); map.focus({ x, z, dist: 900 }); } return; }
       if (quiet && (S.mine || (await u.gpsState()) !== "granted")) { if (S.mine && S.step === "home") map.focus({ x: S.mine.x, z: S.mine.z, dist: 1400 }); return; }
-      try { const p = await locate(quiet); if (!p) return; if (inRide()) { u.mark("me", null); return; } if (S.step === "check" && S.to) frame(); else map.focus({ x: p.x, z: p.z, dist: S.step === "map" ? 520 : 1400 }); if (S.step === "map") snap(); else if (S.step === "home") show(); } catch (e) { if (!quiet && e.say) u.toast(e.say); }
+      try { const p = await locate(quiet); if (!p) return; if (inRide()) { u.mark("me", null); return; } if (S.step === "check" && S.to) frame(); else map.focus({ x: p.x, z: p.z, dist: S.step === "map" ? 520 : 1400 }); if (S.step === "map") snap(); else if (S.step === "home") show(); } catch (e) { if (S.gone) return; if (e.out && S.step === "home" && !inRide()) show(); if (!quiet && e.say) u.toast(e.say); }
     }
 
     async function gate() { const ok = signed() ? await u.allowed() : null; if (S.gone || ok == null) return; if (S.closed !== !ok) { S.closed = !ok; if (S.closed) { S.step = "home"; u.unmark("free"); } if (S.known) show(); if (ok) nearby(); } }
