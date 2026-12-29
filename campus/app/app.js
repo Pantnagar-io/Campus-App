@@ -21,10 +21,10 @@
   const toast = (s) => { const t = document.getElementById("toast"); t.textContent = s; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500); };
   const save = (list, r) => { const ok = db.put(list, r); toast(ok ? "Saved on this phone" : "Could not save. This browser is blocking storage or it is full."); return ok; };
   // The colour and icon of each section. `page` opens every screen with them.
-  const SEC = { exams: ["y", "exam"], learn: ["g", "study"], market: ["m", "market"], wanted: ["m", "ask"], shops: ["m", "market"], shop: ["m", "market"], dish: ["m", "market"], shopedit: ["m", "market"], shoporder: ["m", "market"], shopnums: ["m", "exam"], chats: ["m", "ask"], tuk: ["b", "tuk"], fees: ["o", "fee"], dues: ["c", "dues"], asks: ["p", "ask"], groups: ["t", "group"], signin: ["t", "group"], help: ["r", "phone"], papers: ["c", "dues"], study: ["p", "exam"], library: ["g", "study"], gym: ["k", "gym"], id: ["o", "house"], ids: ["o", "house"], team: ["g", "group"], teamchat: ["g", "group"], teaminbox: ["g", "group"], keepers: ["o", "house"], keeper: ["o", "house"], campus: ["k", "cube"], hostels: ["o", "house"], old: ["r", "cube"], next: ["g", "tree"], colleges: ["g", "board"], person: ["k", "user"], feedback: ["p", "ask"], dashboard: ["k", "exam"], circles: ["t", "group"], survey: ["y", "exam"], surveys: ["y", "exam"],people: ["t", "group"], talk: ["b", "ask"], photos: ["r", "leaf"], videos: ["r", "leaf"], club: ["r", "leaf"], waiting: ["t", "group"], join: ["y", "user"], report: ["r", "flag"], trees: ["g", "tree"], tag: ["g", "tree"], food: ["o", "bowl"], water: ["t", "drop"], bikes: ["b", "bike"], news: ["y", "bell"], me: ["k", "user"] };
+  const SEC = { guest: ["y", "house"], exams: ["y", "exam"], learn: ["g", "study"], market: ["m", "market"], wanted: ["m", "ask"], shops: ["m", "market"], shop: ["m", "market"], dish: ["m", "market"], shopedit: ["m", "market"], shoporder: ["m", "market"], shopnums: ["m", "exam"], chats: ["m", "ask"], tuk: ["b", "tuk"], fees: ["o", "fee"], dues: ["c", "dues"], asks: ["p", "ask"], groups: ["t", "group"], signin: ["t", "group"], help: ["r", "phone"], share: ["y", "group"],papers: ["c", "dues"], study: ["p", "exam"], library: ["g", "study"], gym: ["k", "gym"], id: ["o", "house"], ids: ["o", "house"], team: ["g", "group"], teamchat: ["g", "group"], teaminbox: ["g", "group"], keepers: ["o", "house"], keeper: ["o", "house"], campus: ["k", "cube"], hostels: ["o", "house"], old: ["r", "cube"], next: ["g", "tree"], colleges: ["g", "board"], person: ["k", "user"], feedback: ["p", "ask"], dashboard: ["k", "exam"], circles: ["t", "group"], survey: ["y", "exam"], surveys: ["y", "exam"],people: ["t", "group"], talk: ["b", "ask"], photos: ["r", "leaf"], videos: ["r", "leaf"], club: ["r", "leaf"], waiting: ["t", "group"], join: ["y", "user"], report: ["r", "flag"], trees: ["g", "tree"], tag: ["g", "tree"], food: ["o", "bowl"], water: ["t", "drop"], bikes: ["b", "bike"], news: ["y", "bell"], me: ["k", "user"] };
   const sec = (k) => SEC[k] || ["k", "more"];
   let where = ["home", ""]; const ROOTS = ["learn", "market", "wanted", "chats", "groups", "people", "videos", "photos", "talk"];   // the tabs of the dock and their parts: no way back needed
-  const page = (title, html, back = "#home") => { const [c, ic] = sec(where[0]), main = !where[1] && back === "#home"; const tree = where[0] === "cases" && A.barkOf(where[1]); app.innerHTML = `<header class="head t-${c}${main ? "" : " slim"}${tree ? " bark b-" + tree : ""}">${back && !(main && ROOTS.includes(where[0])) ? `<a class="back noprint" href="${back}" aria-label="Back">${BACK}</a>` : ""}<h1 tabindex="-1">${esc(title)}</h1>${tree ? "" : icon(ic) + `<i class="band b-${A.bandOf(where[0])}"></i>`}</header>${html}`; };
+  const page = (title, html, back = "#home") => { const [c, ic] = sec(where[0]), main = !where[1] && back === "#home"; const tree = where[0] === "cases" && A.barkOf(where[1]); app.innerHTML = `<header class="head t-${c}${main ? "" : " slim"}${tree ? " bark b-" + tree : ""}">${back && !(main && ROOTS.includes(where[0])) ? `<a class="back noprint" href="${back === "#home" && where[0] !== "guest" ? A.front() : back}" aria-label="Back">${BACK}</a>` : ""}<h1 tabindex="-1">${esc(title)}</h1>${tree ? "" : icon(ic) + `<i class="band b-${A.bandOf(where[0])}"></i>`}</header>${html}`; };
   const rows = (items, empty) => (items.length ? `<ul class="rows">${items.join("")}</ul>` : `<p class="dim">${empty}</p>`);
   const link = (href, title, sub, tag = "", cls = "") => `<li><a href="${esc(href)}"><span><b>${esc(title)}</b><small>${esc(sub)}</small></span>${tag ? `<span class="tag ${cls}">${esc(tag)}</span>` : '<span class="go" aria-hidden="true">›</span>'}</a></li>`;
   const opts = (list, on) => list.map((v) => `<option value="${esc(v[0])}"${v[0] === on ? " selected" : ""}>${esc(v[1])}</option>`).join("");
@@ -107,7 +107,7 @@
   S.old = () => page("Old Kumaon", `<p>The borders in this app are not ours. People in these hills have drawn, carved and woven them for generations, and some are being forgotten.</p>${A.OLD.map((o) => `<section class="olds" id="old-${o.id}"><i class="swatch b-${o.band}"></i><h2>${o.name}</h2><p><b>${o.tag}.</b> ${o.text}</p><p class="dim">Where to see it: ${o.see}.<br>Read more: ${o.src.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(", ")}</p></section>`).join("")}
     <h2>Museums that saved what was left</h2>${ul(A.MUSEUMS.map(([t, x, u]) => site([t, x, u])).join(""))}
     <div class="note">We drew these new, from descriptions and photos. No Kumaoni artisan has checked them yet. If something is wrong, or your family has an old piece, <a href="mailto:teerthasrirathodbanoth@gmail.com?subject=Old%20Kumaon%20in%20the%20Pantnagar%20app">please tell us</a>. Designs that belong to worship are left out on purpose.</div>`);
-  S.sun = () => page("Pantnagar", `<div class="sunpic" role="img" aria-label="The campus roads as a rising sun, with the statue of Pant ji in the middle"><img src="sun.webp" alt="">${A.pantji()}</div><h2 style="margin-top:8px">Our campus is a rising sun</h2><p>The sun on the home screen is a real map. Two half-circle roads share almost the same centre, near Convocation Ground, and five straight roads run between them like rays. South of the flat side, the farm begins.</p><p>In the middle sits Govind Ballabh Pant, as in the statue in front of the College of Basic Sciences and Humanities. The university carries his name.</p><p class="dim">Drawn from the map of <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, turned a little so that its base is flat. The colours and the fields are not from the map. On the <a href="#sky">weather screen</a> you look south over the same roads. Buildings come from the 3D campus and are drawn half as tall again; the shadows point where the real sun or moon puts them. Trees, windows and clouds are only drawn, and the sky is squeezed so that the sun stays in the picture. This poster was made by Teertha Sri Rathod, drawn with AI. Wikipedia calls this the "rising sun" plan; we have not yet checked who designed it. If you know, please tell us.</p><a class="btn main" href="#campus">See the campus in 3D</a><a class="btn" href="#next">Make your own poster</a>`);
+  S.sun = () => page("Pantnagar", `<div class="sunpic" role="img" aria-label="The campus roads as a rising sun, with the statue of Pant ji in the middle"><img src="sun.webp" alt="">${A.pantji()}</div><h2 style="margin-top:8px">Our campus is a rising sun</h2><p>The sun on the home screen is a real map. Two half-circle roads share almost the same centre, near Convocation Ground, and five straight roads run between them like rays. South of the flat side, the farm begins.</p><p>In the middle sits Govind Ballabh Pant, as in the statue in front of the College of Basic Sciences and Humanities. The university carries his name.</p><p class="dim">Drawn from the map of <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, turned a little so that its base is flat. The colours and the fields are not from the map. On the <a href="#sky">weather screen</a> you look south over the same roads. Buildings come from the 3D campus and are drawn half as tall again; the shadows point where the real sun or moon puts them. Trees, windows and clouds are only drawn, and the sky is squeezed so that the sun stays in the picture. This poster was made by Teertha Sri Rathod, drawn with AI. Wikipedia calls this the "rising sun" plan; we have not yet checked who designed it. If you know, please tell us.</p><a class="btn main" href="#campus">See the campus in 3D</a>${A.guest() ? "" : '<a class="btn" href="#next">Make your own poster</a>'}`);
   const POSTER = `mailto:teerthasrirathodbanoth@gmail.com?subject=${encodeURIComponent("My poster for the Pantnagar Campus app")}&body=${encodeURIComponent("My name, as it should appear under the poster:\nMy batch and college:\nWhat the poster shows:\n\nI made this poster myself and the app may show it with my name.\n\n(Attach your poster to this email.)")}`;
   A.skyScreen({ S });
   S.next = () => page("Coming next", `<h2 style="margin-top:8px">Your ideas will be brought to life</h2><p>Make your own poster of Pantnagar. If it is chosen, everybody sees it when they open the app, with your name under it.</p><div class="sunpic" role="img" aria-label="The campus roads as a rising sun, with the statue of Pant ji in the middle"><img src="sun.webp" alt="">${A.pantji()}</div><p class="dim" style="text-align:center">This poster was made by Teertha Sri Rathod.<br>The next one could say your name.</p><ul class="dots"><li>Draw it, paint it, photograph it or make it on a computer.</li><li>Upright, like a phone screen. Leave the top calm for the greeting.</li><li>Your own work only: no copied pictures, no logos.</li></ul><a class="btn main" href="${POSTER}">Submit your poster</a><button class="btn" data-invite>Ask your friends</button><p class="dim">This opens your email. Attach the poster and send it. We read every one.</p>`) || ($("[data-invite]").onclick = invite);
@@ -121,19 +121,20 @@
       <section class="sky sunny ${mood}" style="--sky:${A.skyColours(alt).join()}">${A.sunrise(alt, still)}<i class="orb" aria-hidden="true" hidden></i><i class="wxfog"></i><i class="rain" hidden></i><a class="skytap" href="#sky" tabindex="-1" aria-hidden="true"></a><a class="wxl" href="#sky"><b data-wx>Weather</b><span>${now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</span></a><p class="by">Poster by Teertha Sri Rathod. <a href="#next">Make yours</a></p></section>
       ${driver ? '<a class="btn main wide" href="#driver">ड्यूटी चालू करें / Go on duty</a>' : ""}
       ${next ? `<a class="next" href="#learn/${encodeURIComponent(next[0])}"><span class="num">${n || "!"}</span><span><b>${n ? (n === 1 ? "day to your exam" : "days to your exam") : "Exam today"}</b><small>${esc(next[1])}</small></span></a>` : ""}
-      <nav class="apps" aria-label="Sections">${EX ? tile("exams", "Exams") : ""}${web ? tile("tuk", "Tuk-tuk", TUK) : tile("learn", "Study")}${tile("fees", "Fees")}${tile("hostels", "Hostels")}${tile("gym", "Gym")}${tile("colleges", "Colleges")}${tile("asks", "Ask")}${tile("help", "Help")}</nav>
+      <nav class="pair" aria-label="Market and tuk-tuk"><a class="t-m" href="#market"><i>${icon("market")}</i><b>Market</b><small>Shops and prices</small></a>${web ? `<a class="t-b" href="${TUK}"><i>${icon("tuk")}</i><b>Tuk-tuk</b><small>Rides on the campus</small></a>` : ""}</nav>
       <div data-survey></div><div data-push></div><div data-asks></div>
       <div data-fresh></div><div data-wants></div>
       <div data-talk></div><div data-people></div><div data-put></div>
+      <nav class="apps" aria-label="Sections">${EX ? tile("exams", "Exams") : ""}${tile("learn", "Study")}${tile("fees", "Fees")}${tile("hostels", "Hostels")}${tile("gym", "Gym")}${tile("colleges", "Colleges")}${tile("asks", "Ask")}${tile("help", "Help")}</nav>
       ${driver ? "" : `<div class="duos">${A.gymCard()}${A.cloud.session ? A.seniorStrip() : ""}</div>`}
       <a class="film" href="#campus"><b>Campus in 3D</b><small>Fly over Pantnagar</small></a>
       ${oldCard()}
       <div data-count></div>
-      <div class="acts"><button class="btn" data-invite>Invite friends</button>${A.cloud.session ? '<a class="btn" href="#feedback">Feedback</a>' : ""}<a class="btn" href="#more">Everything else</a></div>
+      <div class="acts"><a class="btn" href="#share">Invite friends</a>${A.cloud.session ? '<a class="btn" href="#feedback">Feedback</a>' : ""}<a class="btn" href="#more">Everything else</a></div>
       <p class="foot">Made by students. Not an official university service. The sun is drawn from the campus roads, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. <a href="mailto:teerthasrirathodbanoth@gmail.com?subject=Pantnagar%20Campus%20app%3A%20my%20idea">Suggest an idea</a></p>`;
     A.badge($("[data-unread2]")); if (inn) A.cloud.cardSweep(); if (inn) A.groupAsks($("[data-asks]")).then(() => A.teamHome($("[data-asks]")));
-    A.homeWeather(); A.shutters(); setTimeout(() => { if (location.hash === "#home" || !location.hash) { A.whatsNew(); A.askBought(); A.marketAd().finally(A.askId); } }, 1400);
-    A.surveyCard($("[data-survey]")); A.homeGroups($("[data-people]")); A.talkCard($("[data-talk]")); A.countLine($("[data-count]")); A.pushCard($("[data-push]")); A.fresh($("[data-fresh]")); A.wantRows($("[data-wants]")); putCard($("[data-put]")); $("[data-invite]").onclick = invite;
+    A.homeWeather(); A.shutters(); setTimeout(() => { if (!A.gate() && (location.hash === "#home" || !location.hash)) { A.whatsNew(); A.askBought(); A.marketAd().finally(A.askId); } }, 1400);
+    A.surveyCard($("[data-survey]")); A.homeGroups($("[data-people]")); A.talkCard($("[data-talk]")); A.countLine($("[data-count]")); A.pushCard($("[data-push]")); A.fresh($("[data-fresh]")); A.wantRows($("[data-wants]")); putCard($("[data-put]"));
   };
   // One box that looks through screens, official links, phone numbers, courses and the market.
   S.find = (_, query) => {
@@ -154,7 +155,7 @@
     const open = db.all("reports").filter((r) => !r.done).length, pill = (h, t) => `<a class="btn big" href="${h}">${t}</a>`;
     page("Everything else", `<h2>From the university</h2><div class="pills">${pill("#papers", "Certificates and forms")}${pill("#study", "Registration and notices")}${pill("#library", "Library")}${pill("#fees", "Fees")}${pill("#help", "Phone numbers")}${pill("#safety", "Safety")}</div>
       <h2>Tools to try</h2><p class="dim">What you enter stays on this phone.</p><div class="pills">${pill("#report", "Report a problem" + (open ? ` (${open})` : ""))}${pill("#trees", "Tree tags")}${pill("#food", "Food waste")}${pill("#water", "Water reuse")}${pill("#bikes", "Bicycles")}</div>
-      <h2>About</h2><div class="pills">${pill("#old", "Old Kumaon")}${pill("#about", "What is real")}${pill("../privacy.html", "Privacy")}${pill("../terms.html", "Terms")}${pill("#backup", "Backup")}<button class="btn big" data-big></button></div>`);
+      <h2>About</h2><div class="pills">${pill("#old", "Old Kumaon")}${pill("#about", "What is real")}${pill("#share", "Share the app")}${pill("../privacy.html", "Privacy")}${pill("../terms.html", "Terms")}${pill("#backup", "Backup")}<button class="btn big" data-big></button></div>`);
     const big = $("[data-big]"), on = () => { try { return localStorage.getItem("pantnagar-big") === "1"; } catch { return false; } }, say = () => { big.textContent = on() ? "Normal text size" : "Bigger text"; };
     say(); big.onclick = () => { try { if (on()) localStorage.removeItem("pantnagar-big"); else localStorage.setItem("pantnagar-big", "1"); } catch { return; } window.fitPhone(); say(); };
   };
@@ -628,9 +629,9 @@
     const t = A.readTag(q);
     if (!t) { page("Tree tag", "<p>This tag could not be read.</p>"); return; }
     const have = db.get("trees", t.id);
-    page("Tree " + t.id, `${treeCard(t)}<p class="dim">Read from the tag. Recorded by a student, not checked by the university.</p><div class="acts">${t.place ? '<button class="btn" data-map>Map</button>' : ""}${have ? "" : '<button class="btn" data-keep>Keep on this phone</button>'}</div>`);
+    page("Tree " + t.id, `${treeCard(t)}<p class="dim">Read from the tag. Recorded by a student, not checked by the university.</p><div class="acts">${t.place ? '<button class="btn" data-map>Map</button>' : ""}${have || A.guest() ? "" : '<button class="btn" data-keep>Keep on this phone</button>'}</div>`);
     if (t.place) $("[data-map]").onclick = () => openMap({ choose: false, pins: [{ place: t.place }] });
-    if (!have) $("[data-keep]").onclick = () => { if (save("trees", t)) location.hash = "#trees/" + t.id; };
+    if (!have && !A.guest()) $("[data-keep]").onclick = () => { if (save("trees", t)) location.hash = "#trees/" + t.id; };
   };
 
   const FCOLS = [["Date", (r) => r.day], ["Mess", (r) => r.mess], ["Meal", (r) => r.meal], ["People", (r) => r.people], ["Cooked kg", (r) => r.cooked], ["Left in pots kg", (r) => r.left], ["Plate waste kg", (r) => r.plate], ["Waste per person g", (r) => Math.round(((r.left + r.plate) * 1000) / r.people)]];
@@ -778,18 +779,17 @@
   };
 
   // --- Landing page: what a person sees who opens the link in a browser ------------------------------------------
-  // Installed, or a classmate's shared outline or offer: straight in. Otherwise: what this is, and one Install button.
   // With "Desktop site" on, Chrome does not say Android: phone-size.js has noticed the finger and the tall screen.
   const UA = navigator.userAgent, ANDROID = /Android/i.test(UA) || !!window.PHONE_AS_DESKTOP, IOS = /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
   const INAPP = /; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\//i.test(UA), installed = () => ["standalone", "fullscreen", "minimal-ui"].some((m) => matchMedia(`(display-mode: ${m})`).matches) || navigator.standalone === true;
-  const STEPS = (list) => `<ol class="steps">${list.map((x) => `<li>${x}</li>`).join("")}</ol>`;
   // On Android only Google Chrome is sure to make a real app. Other browsers (Firefox, Edge, Opera, Brave, phone makers' own,
   // Samsung's on other phones) often put a mere shortcut on the home screen, even when they offer to "install".
   const BRANDS = navigator.userAgentData && navigator.userAgentData.brands, CHROME = !INAPP && !navigator.brave && (BRANDS && BRANDS.length ? BRANDS.some((b) => b.brand === "Google Chrome") : A.isChrome(UA));
   const viaChrome = ANDROID && !IOS && !CHROME;
   // The same screen in Chrome. The part after # cannot travel in such a link, so it goes as ?go= and is put back on arrival.
   const inChrome = (install) => { const here = location.href.split(/[?#]/)[0], go = location.hash.slice(1), q = new URLSearchParams({ ...(install ? { install: 1 } : {}), ...(A.goodScreen(go) ? { go } : {}) }).toString(), back = here + "?" + (install ? q + "&nochrome=1" : q); return `intent://${here.replace(/^https?:\/\//, "")}${q ? "?" + q : ""}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(back)};end`; };
-  const came = new URLSearchParams(location.search), arrived = { install: came.has("install"), nochrome: came.has("nochrome") };
+  const returning = /[?&](code|error)=/.test(location.search);   // from the Google login
+  const came = new URLSearchParams(location.search), arrived = { nochrome: came.has("nochrome") };
   if (came.has("install") || came.has("go")) { const g = came.get("go") || location.hash.slice(1); history.replaceState(null, "", location.pathname + (A.goodScreen(g) ? "#" + g : "")); }
   // Sign-in, account and the shared market (cloudui.js). Off until registering is enabled in Supabase.
   A.dropLocal = (id) => db.remove("offers", id);
@@ -804,67 +804,59 @@
   A.usageScreens({ S, app, $, page, esc, ul, toast });
   A.safetyScreens({ S, app, $, page, esc, ul, toast });
   A.hubScreens({ S, app, $, page, esc, ul, icon, toast, onForm, share });
+  A.spreadScreens({ S, app, page, esc, share, download, toast });
   A.idScreens({ S, app, $, page, esc, ul, icon, toast, onForm });
   A.teamScreens({ S, app, $, page, esc, ul, icon, toast, onForm, removeBtn });
   A.talkScreens({ S, app, $, page, esc, icon, share, toast, onForm });
   A.cloudScreens({ S, app, $, page, esc, ul, opts, icon, kindBar, shrink, share, toast, onForm, removeBtn, local: () => db.all("offers"), inapp: INAPP && !installed(), chrome: () => (IOS ? inSafari() : inChrome()), go: () => go(), more: () => `<h2>More</h2>${ul([["#news", "Notices", "News for everybody"], ["#more", "Everything else", "Certificates, library, tools to try"], ["#about", "What is real", "What works, and who makes this"], ["#backup", "Backup", "Save or move your lists"]].map(([h, t, x]) => link(h, t, x)).join(""))}<button class="btn" data-install hidden>Install the app</button>` });
   // Leaves the browser inside Instagram and the like. Works from about iOS 17; older ones copy the link.
   const inSafari = () => "x-safari-" + location.href;
-  // Apple gives web pages no install button, so this shows the exact taps for the browser in use. From version 26,
-  // Safari keeps Share behind the three dots.
-  function guide(title, steps, after, film) {
-    const box = document.createElement("dialog"); box.id = "guide"; box.setAttribute("aria-labelledby", "guide-h");
-    if (film) box.className = "filmed"; box.innerHTML = `${film ? "" : '<img src="logo-poster-192.png" alt="" width="76" height="76">'}<h2 id="guide-h" tabindex="-1" autofocus>${title}</h2>${film ? "<div data-film></div>" : ""}<ol>${steps.map((x) => `<li><span>${x}</span></li>`).join("")}</ol>${after}<button class="btn" data-x>Close</button>`;
-    document.body.append(box); box.onclose = () => box.remove(); $("[data-x]", box).onclick = () => box.close(); box.showModal(); if (film) A.playFilm($("[data-film]", box), film); return box;
-  }
-  const iosGuide = () => {
-    const pic = (d) => `<svg class="ios" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-    const SHARE = pic('<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>'), DOTS = pic('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>'), PLUS = pic('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>');
-    const chrome = /CriOS/.test(UA), other = /FxiOS|EdgiOS|OPiOS|OPT\//.test(UA), stuck = INAPP || /GSA\//.test(UA) || !/Safari\//.test(UA), v = +(/Version\/(\d+)/.exec(UA) || [])[1] || 0;
-    const add = [`Scroll down and tap <b>Add to Home Screen</b> ${PLUS}`, "Tap <b>Add</b> at the top right"];
-    const steps = stuck ? ["Tap <b>Open in Safari</b> below", "Tap <b>Install the app</b> there"]
-      : chrome ? [`Tap <b>Share</b> ${SHARE} at the top, beside the address`, ...add] : other ? [`Open the browser menu and tap <b>Share</b> ${SHARE}`, ...add]
-      : v >= 26 ? [`Tap the <b>three dots</b> ${DOTS} next to the address bar`, `Tap <b>Share</b> ${SHARE}`, ...add] : [`Tap <b>Share</b> ${SHARE} in the Safari bar`, ...add];
-    const box = guide(stuck ? "Open it in Safari first" : "Install on iPhone", steps, stuck ? `<a class="btn main" href="${esc(inSafari())}">Open in Safari</a><button class="btn" data-copy>Nothing opens? Copy the link</button>` : `<p>Then open <b>Pantnagar</b> from your home screen${A.cloud.session ? " and log in once more with the same number and PIN" : ""}.</p><p class="dim">${!chrome && !other && v >= 26 ? "Do you already see Share? Then skip step 1. " : ""}Not in the list? Tap <b>View More</b> or scroll to the end.</p>`, stuck ? "inapp" : chrome ? "ioschrome" : other ? "iosother" : v >= 26 ? "safari26" : "safari");
-    // An arrow towards the button that has to be tapped first: Safari's is at the bottom, Chrome's at the top.
-    if (!stuck && !other && !/iPad|Macintosh/.test(UA)) { box.classList.add(chrome ? "to-top" : v >= 26 ? "to-right" : "to-mid"); box.insertAdjacentHTML("beforeend", '<i class="point" aria-hidden="true"></i>'); }
-    const c = $("[data-copy]", box); if (c) c.onclick = async () => { const u = location.href.split(/[?#]/)[0]; try { await navigator.clipboard.writeText(u); c.textContent = "Copied. Now open Safari"; } catch { c.outerHTML = `<input readonly aria-label="Link" value="${esc(u)}">`; } };
-  };
-  // Installing: Chrome's own question where it exists, otherwise the exact taps.
-  const canInstall = () => web && !installed() && !A.haveApp && (!!installer || IOS || ANDROID);
-  const OLD = '<p class="dim">Already have a Pantnagar icon that opens in a browser? That is only a shortcut. Hold it, tap <b>Remove</b>, then install.</p>';
-  const chromeGuide = (none) => {
-    const box = guide(none ? "Chrome did not open" : "Install it with Chrome", none ? ["Get Chrome from the Play Store", "Open this page in Chrome", "Tap <b>Install the app</b>"] : ["Open this page in Chrome", "Tap <b>Install the app</b> there", "Log in with the same number or email"],
-      `<p>Other browsers often add only a shortcut, not the real app.</p>${none ? '<a class="btn main" href="https://play.google.com/store/apps/details?id=com.android.chrome">Get Chrome</a>' : `<a class="btn main" href="${esc(inChrome(true))}">Open in Chrome</a>`}<button class="btn" data-copy>Copy the link</button>${OLD}${none ? "" : '<p class="dim">Nothing opens? <a href="https://play.google.com/store/apps/details?id=com.android.chrome">Get Chrome</a>, or copy the link and paste it there.</p>'}`, none ? "" : "tochrome");
-    const c = $("[data-copy]", box); c.onclick = async () => { const u = location.href.split("?")[0]; try { await navigator.clipboard.writeText(u); c.textContent = "Copied. Paste it in Chrome"; } catch { c.outerHTML = `<input readonly aria-label="Link" value="${esc(u)}">`; } };
-  };
-  // In a browser tab although the app is on this phone: a thin line at the top leads back into the app. Without the app it installs it.
+  // --- The install page --------------------------------------------------------------------------------------------
+  // A phone that opens the link in a browser sees this page and nothing else of the app: one button. The app itself runs only
+  // when it is opened from its icon (or, on Android, from a link after installing: Android then opens the app by itself).
+  // Open without installing: emergency numbers and safety. A computer uses the app in the browser as before.
   A.isApp = installed; A.haveApp = false;
-  const intoApp = () => { const u = location.href.split(/[?#]/)[0].replace(/^https?:\/\//, ""), g = location.hash.slice(1); location.href = `intent://${u}${A.goodScreen(g) ? "?" + new URLSearchParams({ go: g }) : ""}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`; setTimeout(() => { if (!document.hidden) toast("Close this tab and open Pantnagar from your home screen."); }, 1600); };
-  const tabLine = () => {
-    let b = document.getElementById("tabline"); const on = web && !installed() && !INAPP && (ANDROID || IOS) && !!A.cloud.session && !document.querySelector(".gate"); if (!on) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement("button"); b.id = "tabline"; b.type = "button"; app.before(b); }
-    b.innerHTML = A.haveApp ? "<span>You are in the browser</span><b>Open the app</b>" : "<span>Full screen, with message alerts</span><b>Install the app</b>"; b.onclick = () => (A.haveApp ? intoApp() : install());
+  const needsApp = (screen) => web && !(returning && IOS) && (ANDROID || IOS) && !installed() && !["help", "safety"].includes(screen);
+  const canInstall = () => web && !installed() && !!installer;   // on a computer
+  const install = async () => { if (!installer) return false; const i = installer; installer = null; await i.prompt(); return (await i.userChoice).outcome === "accepted"; };
+  // Leads from the browser into the installed Android app.
+  const intoApp = () => { const u = location.href.split(/[?#]/)[0].replace(/^https?:\/\//, ""), g = location.hash.slice(1); location.href = `intent://${u}${A.goodScreen(g) ? "?" + new URLSearchParams({ go: g }) : ""}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`; setTimeout(() => { if (!document.hidden) toast("Open Pantnagar from your home screen."); }, 1600); };
+  const copyLink = async (b) => { const u = location.href.split(/[?#]/)[0]; try { await navigator.clipboard.writeText(u); b.textContent = "Copied"; } catch { b.outerHTML = `<input readonly aria-label="Link" value="${esc(u)}">`; } };
+  // Android. Chrome gives its install question only after one tap and about 30 seconds on the page (web.dev/articles/install-criteria).
+  // So a tap that comes too early waits here and says so. `at`: "" | wait | menu | putting | done | nochrome.
+  const since = Date.now(), WAIT = 40000; let at = arrived.nochrome && viaChrome ? "nochrome" : "", ticking = 0;
+  const MENU = "Tap <b>\u22ee</b> at the top right, then <b>Add to Home screen</b>, then <b>Install</b>.";
+  const androidPage = () => {
+    const back = returning && !!A.cloud.session, have = back || A.haveApp || at === "done", [label, words] = have ? ["Open the app", `${back ? "You are logged in. " : ""}Tap the <b>Pantnagar</b> icon on your home screen.`] : { "": ["Install now", returning ? esc(A.cloud.error) : ""], wait: ["Getting ready\u2026", `Chrome needs up to 30 seconds the first time. Keep this page open.<br>Or tap <b>\u22ee</b> at the top right, then <b>Add to Home screen</b>, then <b>Install</b>.`], menu: ["", MENU], putting: ["Installing\u2026", "This takes a few seconds."], nochrome: ["Get Chrome", "The app installs with Google Chrome. Get it, then open this link in Chrome."] }[at];
+    app.innerHTML = `<div class="gate hills getapp">${A.view("dawn", false, true).back}${A.view("dawn", false, true).front}<div class="mark"><img src="logo-poster-192.png" alt=""></div><div class="in"><h1 tabindex="-1">Pantnagar Campus</h1><p>One app for Pantnagar</p>${label ? `<button class="btn main" data-get${["wait", "putting"].includes(at) && !have ? " disabled" : ""}>${label}</button>` : ""}<p class="tell" role="status">${words}</p>${at === "nochrome" && !have ? '<button class="plain" data-copy>Copy the link</button>' : ""}<p class="small"><a href="#help">Emergency numbers</a></p></div></div>`;
+    const c = $("[data-copy]"), b = $("[data-get]"); if (c) c.onclick = () => copyLink(c);
+    if (b) b.onclick = async () => {
+      if (have) { if (back) window.close(); intoApp(); return; }
+      if (at === "nochrome") { location.href = "https://play.google.com/store/apps/details?id=com.android.chrome"; return; }
+      // If Chrome opens, this page goes to the back and the next line is never seen.
+      if (viaChrome) { location.href = inChrome(true); setTimeout(() => { if (!document.hidden) step("nochrome"); }, 1800); return; }
+      if (!installer) { step("wait"); return; }
+      if (await install()) { step("putting"); setTimeout(() => { if (at === "putting") step("done"); }, 20000); } else step("");
+    };
   };
-  if (ANDROID && web && !installed() && navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then((l) => { if (l.length) { A.haveApp = true; bindInstall(); tabLine(); } }).catch(() => {});
-  const install = async () => {
-    // If Chrome opens, this page goes to the back and the guide is never seen.
-    if (viaChrome) { location.href = inChrome(true); setTimeout(() => { if (!document.hidden && !document.querySelector("dialog[open]")) chromeGuide(); }, 1200); return; }
-    if (installer) { const i = installer; installer = null; await i.prompt(); return; }
-    if (IOS) iosGuide(); else guide("Install the app", ["Tap <b>\u22ee</b> at the top right of Chrome", "Tap <b>Add to Home screen</b>, then <b>Install</b>"], `<p class="dim">Already installed? Open <b>Pantnagar</b> from your home screen.</p>${OLD}`, "chrome");
+  const step = (x) => {
+    at = x; clearInterval(ticking); if (needsApp(where[0])) S.getapp();
+    if (x === "wait") ticking = setInterval(() => { if (installer) step(""); else if (Date.now() - since > WAIT) step("menu"); }, 500);
   };
-  // Sent here from another browser to install.
-  const arrive = () => {
-    // On an iPhone inside Instagram or Facebook nothing can be installed, so the way out is shown at once, one time a day.
-    if (IOS && INAPP && web) { const K = "pantnagar-app:v1:out", d = new Date().toDateString(); try { if (localStorage.getItem(K) === d) return; localStorage.setItem(K, d); } catch { /* shown again */ } iosGuide(); return; }
-    // The first visit in a browser without an install button of its own: how to install is shown at once, one time.
-    if (web && !installed() && !arrived.install && (IOS || viaChrome)) { const K = "pantnagar-app:v1:shown-how"; let seen; try { seen = localStorage.getItem(K); if (!seen) localStorage.setItem(K, "1"); } catch { seen = "1"; } if (!seen) setTimeout(() => { if (!document.querySelector("dialog[open]") && !document.hidden && !A.haveApp) (IOS ? iosGuide : chromeGuide)(); }, 1500); return; }
-    if (!arrived.install || installed() || !web) return;
-    if (viaChrome) { if (arrived.nochrome) chromeGuide(true); return; }
-    if (!ANDROID) return;
-    const box = guide("One more tap", ["Tap <b>Install the app</b>", "Open <b>Pantnagar</b> from your home screen", "Log in with the same number or email"], `<button class="btn main" data-go>Install the app</button>${OLD}`);
-    $("[data-go]", box).onclick = () => { box.close(); install(); };
+  // iPhone and iPad. Apple gives web pages no install button, so the taps are shown for the browser in use. From version 26,
+  // Safari keeps Share behind the three dots.
+  const iosPage = () => {
+    const pad = /iPad|Macintosh/.test(UA), chrome = /CriOS/.test(UA), other = /FxiOS|EdgiOS|OPiOS|OPT\//.test(UA), stuck = INAPP || /GSA\//.test(UA) || !/Safari\//.test(UA), v = +(/Version\/(\d+)/.exec(UA) || [])[1] || 0;
+    const film = stuck ? "inapp" : chrome ? "ioschrome" : other ? "iosother" : v >= 26 ? "safari26" : "safari", signed = !!A.cloud.session;
+    app.innerHTML = `<div class="gate getapp ios${stuck ? " out" : ""}"><div class="in"><h1 tabindex="-1">${stuck ? "Open it in Safari first" : `Install on your ${pad ? "iPad" : "iPhone"}`}</h1><div data-film></div><ol class="unseen">${A.FILMS[film].map((f) => `<li>${f[3]}</li>`).join("")}</ol>${stuck ? `<a class="btn main" href="${esc(inSafari())}">Open in Safari</a><button class="plain" data-copy>Nothing opens? Copy the link</button>` : `<p class="tell">Installed already? Open <b>Pantnagar</b> from your home screen${signed ? " and log in there once" : ""}.</p>`}</div><a class="small" href="#help">Emergency numbers</a>${stuck || other || pad ? "" : `<i class="point ${chrome ? "up" : v >= 26 ? "right" : ""}" aria-hidden="true"></i>`}</div>`;
+    A.playFilm($("[data-film]"), film); const c = $("[data-copy]"); if (c) c.onclick = () => copyLink(c);
   };
+  S.getapp = () => (IOS ? iosPage() : androidPage());
+  if (ANDROID && web && !installed() && navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then((l) => { if (l.length) { A.haveApp = true; if (needsApp(where[0])) S.getapp(); } }).catch(() => {});
+  // The login window of Chrome is closed and the app is in front again: go on with the login that was made there.
+  const again = () => { if (!document.hidden && A.cloud.elsewhere()) location.reload(); };
+  document.addEventListener("visibilitychange", again); addEventListener("focus", again); addEventListener("storage", again);
+  { const m = matchMedia("(display-mode: standalone)"); if (web && m.addEventListener) m.addEventListener("change", () => go()); }
   const invite = () => share("Pantnagar Campus", `Exam dates, tuk-tuks, fees, a campus market and more, in one app for Pantnagar. Free, made by students.\n${location.href.split(/[?#]/)[0]}`);
   // Why to install, shown where it helps. "Later" keeps it away for two days.
   const LATER = "pantnagar-app:v1:install-later";
@@ -874,7 +866,7 @@
     box.innerHTML = `<section class="put"><div class="mini" aria-hidden="true">${"<i></i>".repeat(5)}<img src="logo-poster-192.png" alt=""><i></i><i></i></div><div><h2>Know when someone messages you</h2><p>Install the app and turn on alerts. It opens full screen, and exam dates open without internet.</p><button class="btn main" data-install>Install the app</button><button class="plain" data-no>Later</button></div></section>`;
     $("[data-no]", box).onclick = () => { try { localStorage.setItem(LATER, String(Date.now() + 1728e5)); } catch { /* shown again next time */ } box.innerHTML = ""; }; bindInstall();
   };
-  const bindInstall = () => { for (const b of document.querySelectorAll("[data-install]")) { b.hidden = !canInstall(); b.onclick = install; if (viaChrome) b.textContent = "Install with Chrome"; } };
+  const bindInstall = () => { for (const b of document.querySelectorAll("[data-install]")) { b.hidden = !canInstall(); b.onclick = install; } };
   A.install = { bind: bindInstall };
   // The moments (A.MOMENTS). In a browser: install. In the app with alerts off: turn them on. It waits until the person has
   // stopped typing and no other window is open, for three minutes at most.
@@ -887,18 +879,21 @@
       if (++n > 180 || !kind()) { clearInterval(waits); waits = 0; return; }
       calm = document.hidden || document.querySelector("dialog[open]") || document.activeElement && document.activeElement.matches("input, textarea") ? 0 : calm + 1; if (calm < 3) return;
       clearInterval(waits); waits = 0; const way = kind(), [t, x] = M[way](name && esc(String(name).slice(0, 40)));
-      note("shown"); const d = A.sheet(`<h2>${t}</h2><p>${x}</p><button class="btn main wide" data-yes>${way === "app" ? (viaChrome ? "Install with Chrome" : "Install the app") : "Turn on alerts"}</button><button class="btn wide" data-no>Not now</button>`);
+      note("shown"); const d = A.sheet(`<h2>${t}</h2><p>${x}</p><button class="btn main wide" data-yes>${way === "app" ? "Install the app" : "Turn on alerts"}</button><button class="btn wide" data-no>Not now</button>`);
       $("[data-no]", d).onclick = () => { note("no"); d.close(); }; $("[data-yes]", d).onclick = (e) => { if (way === "app") { d.close(); install(); } else A.alertsOn(e.currentTarget, () => d.close()); };
     }, 1000);
   };
 
   // --- The bar at the bottom ------------------------------------------------------------------------------------
   const dock = document.getElementById("dock"), DOCK = [["home", "home", "Home"], ["learn", "study", "Study"], ["videos", "compass", "Explore"], ["market", "market", "Market"], ["groups", "people", "People"]];
-  dock.innerHTML = DOCK.map(([k, i, t]) => `<a href="#${k}" data-d="${k}"${k === "videos" ? ' class="mid"' : ""}>${k === "groups" ? A.UI.people : glyph(i)}${t}${k === "groups" ? '<span class="count" data-unread hidden></span>' : ""}</a>`).join("");
+  // Guests get the tabs that open for them, and the way to an account.
+  const GUEST = [["guest", "house", "Home"], ["exams", "exam", "Exams"], ["learn", "study", "Study"], ["help", "phone", "Help"], ["join", "user", "Join"]];
+  const fillDock = (guest) => { if (dock.dataset.for === String(guest)) return; dock.dataset.for = guest; dock.innerHTML = guest ? GUEST.map(([k, i, t]) => `<a href="#${k}" data-d="${k}">${icon(i)}${t}</a>`).join("") : DOCK.map(([k, i, t]) => `<a href="#${k}" data-d="${k}"${k === "videos" ? ' class="mid"' : ""}>${k === "groups" ? A.UI.people : glyph(i)}${t}${k === "groups" ? '<span class="count" data-unread hidden></span>' : ""}</a>`).join(""); };
   const TAB = { shops: "market", shop: "market", dish: "market", shoporder: "market", teaminbox: "groups", home: "home", learn: "learn", exams: "learn", market: "market", wanted: "market", chats: "groups", groups: "groups", people: "groups", person: "groups", circles: "groups", id: "groups", me: "home", more: "home", about: "home", backup: "home", find: "home", videos: "videos", reels: "videos", photos: "videos", talk: "videos", club: "videos" };
   const showDock = (on) => {
+    const guest = A.guest(), tab = !guest ? TAB[where[0]] : where[0] === "safety" ? "help" : GUEST.some(([k]) => k === where[0]) ? where[0] : "guest"; fillDock(guest);
     dock.hidden = !on; document.body.classList.toggle("docked", on);
-    for (const a of dock.children) if (a.dataset.d === TAB[where[0]]) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    for (const a of dock.children) if (a.dataset.d === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     if (on) A.badge(dock.querySelector("[data-unread]"));
   };
   const field = (e) => e.target.matches && e.target.matches("input:not([type=file],[type=radio],[type=checkbox]), textarea");
@@ -911,11 +906,12 @@
     where = f ? [a, b || ""] : ["home", ""];
     document.getElementById("pick").hidden = true;
     app.onclick = null; app.classList.remove("chatting");
-    const first = A.gate();
+    const gate = A.gate(), first = needsApp(a) ? S.getapp : gate;
+    // A poster that came before we knew about a question (slow internet) must not cover it.
+    if (gate && A.cloud.session) for (const d of document.querySelectorAll("dialog[open]")) d.close();
     if (first) first(); else (f || S.home)(b, new URLSearchParams(query));
     showDock(!first && !(a === "teamchat" || ((a === "chats" || a === "groups" || a === "shop" || (a === "market" && b !== "new")) && b)));
     scrollTo(0, 0);
-    tabLine();
     if (go.ran && !(f === S.find && document.activeElement && document.activeElement.matches("input"))) { const h = $("h1"); if (h) h.focus({ preventScroll: true }); }
     go.ran = true;
   }
@@ -931,12 +927,11 @@
     if (!still) app.animate([{ transform: `translateX(${way ? 22 : -22}px)`, opacity: 0.5 }, { transform: "none", opacity: 1 }], { duration: 150, easing: "cubic-bezier(.2,.8,.3,1)" });
   };
   let installer = null;
-  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; bindInstall(); const b = $("[data-put]"); if (b && !b.innerHTML) putCard(b); });
-  addEventListener("appinstalled", () => { installer = null; bindInstall(); toast("Installed. Open Pantnagar from your home screen."); });
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; bindInstall(); if (at === "wait" || at === "menu") step(""); const b = $("[data-put]"); if (b && !b.innerHTML) putCard(b); });
+  addEventListener("appinstalled", () => { installer = null; bindInstall(); if (needsApp(where[0])) step("done"); else toast("Installed. Open Pantnagar from your home screen."); });
   addEventListener("hashchange", move);
-  const known = () => [A.cloud.on, !!A.cloud.session, !!(A.cloud.profile && A.cloud.profile.ready), ...["role", "admin", "confirmed", "listed"].map((k) => A.cloud.profile && A.cloud.profile[k])].join(), before = known(), returning = /[?&](code|error)=/.test(location.search);
+  const known = () => [A.cloud.on, !!A.cloud.session, !!A.cloud.mustAgree, !!A.cloud.askAge, !!(A.cloud.profile && A.cloud.profile.ready), ...["role", "admin", "confirmed", "listed"].map((k) => A.cloud.profile && A.cloud.profile[k])].join(), before = known();
   if (returning) app.innerHTML = '<p style="padding:40vh 0;text-align:center">Signing in…</p>'; else go();
-  arrive();
   // The ways to log in may have changed since the last visit: draw them again, unless someone is already typing.
   const ways = () => !!A.cloud.ways.google + "," + !!A.cloud.ways.password, shown = ways();
   if (web) A.cloud.start({ installed: installed() }).then(() => { if (returning || known() !== before || (ways() !== shown && !A.cloud.session && !$("form"))) go(); });

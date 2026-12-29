@@ -24,7 +24,7 @@
   let dirty = true;
   // Plan mode (js/plan.js) registers hooks here; planDrag is true while it owns a pointer drag.
   let PLAN = null, planDrag = false, streetFrom = "aerial";
-  // Tuk-tuk radar (tuktuk/twinLayer.js): while it is open, dragging moves the map and taps go to it.
+  // For a layer over the map: while it is on, dragging moves the map and taps go to it. (The tuk-tuks used it until they got their own page.)
   let RADAR = null;
   const radarOn = () => !!RADAR && RADAR.on && mode === "aerial";
   // High-quality rendering (js/gfx.js) registers here: real-time sunlight and shadows, a physical sky,

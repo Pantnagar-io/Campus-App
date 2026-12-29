@@ -54,18 +54,33 @@
     state.say = say;
     return A.photoText((await state.worker.recognize(canvas, { rotateAuto: true })).data.text);
   }
-  // A student card: read here, on the phone, in up to three ways until number, name and university are found. Gives back what was found, never the picture.
-  A.readCard = async (file, num, name, say) => {
-    const img = await loadImage(file), w = img.width || img.naturalWidth, h = img.height || img.naturalHeight, state = {}; let text = "";
-    const plain = () => { const k = Math.min(3, 1800 / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, c.width, c.height); return c; };
+  const turn = (img, w, h, dir, size, max) => {
+    const k = Math.min(max, size / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k), c = document.createElement("canvas"); c.width = dir % 2 ? H : W; c.height = dir % 2 ? W : H;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.translate(c.width / 2, c.height / 2); g.rotate(dir * Math.PI / 2); g.drawImage(img, -W / 2, -H / 2, W, H); return c;
+  };
+  const grey = (c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, g = new Uint8Array(c.width * c.height); for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 151 + d[i * 4 + 2] * 28) >> 8; return g; };
+  // A student card, read here on the phone. First the barcode: it holds the number and shows which way up the card is (a wide card is
+  // mostly photographed with the phone held upright, so it lies on its side). Without it nothing goes on. Then the printed words, until
+  // everything on the card was read. What counts as a card and what its words mean is in A.CARD (ids.js).
+  // Gives { no: why } or { num, name, degree, branch, joined }: what was found, never the picture.
+  A.readStudentCard = async (file, me, say = () => {}) => {
+    const img = await loadImage(file), w = img.width || img.naturalWidth, h = img.height || img.naturalHeight, small = turn(img, w, h, 0, 900, 1), fault = A.photoFault(grey(small), small.width, small.height), end = performance.now() + 9000; let bar = null, late = false;
+    if (fault === "blank") return { no: "blank" };
+    for (const [n, size] of [1500, 2400, 900].entries()) {
+      const c = turn(img, w, h, 0, size, 1.6), seek = A.seekBarcode(grey(c), c.width, c.height); let r, k = 0, rest = performance.now() + 30;
+      while (!late && !(r = seek.next()).done) { k++; if (performance.now() < rest) continue; say(0.4 * (n + Math.min(1, k / 890)) / 3); await new Promise((go) => setTimeout(go)); rest = performance.now() + 30; late = rest > end; }
+      if (r && r.done && r.value) { bar = { num: A.CARD.fromBarcode(r.value.text), dir: r.value.dir }; if (bar.num) break; } if (late) break;
+    }
+    if (!bar) return { no: fault || "nobar" }; if (!bar.num) return { no: "number" };
+    const state = {}, big = turn(img, w, h, bar.dir, 1800, 3), texts = []; let top = 0.4;
     try {
-      for (const [i, [make, mode]] of [[plain, "11"], [() => flatten(img, w, h), "6"], [() => flatten(img, w, h), "11"]].entries()) {
-        const c = make(); if (!state.worker) await ocr(state, Object.assign(document.createElement("canvas"), { width: 40, height: 40 }), () => {}).catch(() => {});
-        state.say = (p) => say((i + p) / 3); await state.worker.setParameters({ tessedit_pageseg_mode: mode });
-        text += "\n" + (await state.worker.recognize(c, { rotateAuto: true })).data.text; const r = A.cardFits(text, num, name); if (r.ok) return r;
+      await ocr(state, Object.assign(document.createElement("canvas"), { width: 40, height: 40 }), () => {}).catch(() => {}); if (!state.worker) throw new Error("offline");
+      for (const [n, [make, mode]] of [[() => big, "11"], [() => flatten(big, big.width, big.height), "6"], [() => flatten(big, big.width, big.height), "11"]].entries()) {
+        state.say = (p) => { top = Math.max(top, 0.4 + (n + p) * 0.2); say(Math.min(1, top)); }; await state.worker.setParameters({ tessedit_pageseg_mode: mode });
+        texts.push((await state.worker.recognize(make(), { rotateAuto: true })).data.text); const r = A.CARD.read(texts, me); if ((r.ok && r.name && r.degree && r.joined) || (!r.labels && r.words > 11)) break;   // all found, or clearly something else
       }
-      return A.cardFits(text, num, name);
     } finally { if (state.worker) await state.worker.terminate(); }
+    const r = A.CARD.read(texts, me); return r.ok ? { num: bar.num, name: r.name, degree: r.degree, branch: r.branch, joined: r.joined } : { no: r.words > 11 ? "other" : "unclear" };
   };
   const loadImage = async (f) => { try { return await createImageBitmap(f, { imageOrientation: "from-image" }); } catch { const i = new Image(); i.src = URL.createObjectURL(f); await i.decode(); return i; } };
 

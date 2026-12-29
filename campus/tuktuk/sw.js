@@ -1,5 +1,5 @@
 /* Opens the tuk-tuk page from the phone when the internet is slow or gone. Only the page, its map and its font are kept.
-   Tuk-tuk positions are never kept: they always come from the live connection, and the page says when it has none. */
+   Positions and rides are never kept here: they always come from the server, and the page says when it has no connection. */
 const CACHE = "tuktuk-__VERSION__", CORE = "__CORE__", BLOCKS = "__BLOCKS__", FONT = "../app/anek.woff2";
 const at = (f) => new URL(f, self.registration.scope).href;
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => Promise.all([c.add(new Request("./", { cache: "no-cache" })), c.addAll([CORE, BLOCKS, FONT])])).then(() => self.skipWaiting())));

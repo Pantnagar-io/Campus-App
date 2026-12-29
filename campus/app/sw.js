@@ -9,10 +9,10 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   url.hash = ""; url.search = "";
   if (!FILES.some((f) => new URL(f, self.registration.scope).href === url.href)) return;
-  // Network first, so an update shows at once; the saved copy when there is no connection or it is too slow.
+  // Network first, so an update shows at once; the saved copy when there is no connection, it is too slow, or the server has a fault.
   const net = fetch(url.href, { cache: "no-cache" }).then(async (r) => { if (!r.ok) return r; const res = new Response(await r.blob(), { headers: r.headers }); await (await caches.open("campus-app-" + VERSION)).put(url.href, res.clone()); return res; });
   e.waitUntil(net.catch(() => {}));
-  e.respondWith(Promise.race([net.catch(() => null), new Promise((ok) => setTimeout(ok, 3000))]).then(async (r) => r || (await caches.match(url.href)) || net));
+  e.respondWith(Promise.race([net.catch(() => null), new Promise((ok) => setTimeout(ok, 3000))]).then(async (r) => (r && r.ok ? r : (await caches.match(url.href)) || r || net)));
 });
 // Notifications (supabase/functions/push). The address inside is only ever a screen of this app.
 const screen = (u) => (typeof u === "string" && /^#[\w/.-]{1,90}$/.test(u) ? u : "#home");

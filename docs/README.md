@@ -9,7 +9,7 @@ Start with the first two. The rest is for the part you work on.
 | [database.md](database.md) | Accounts, tables, who may read what, phone alerts |
 | [groups.md](groups.md) | Hostel, class and gym groups, and what a complete campus needs next |
 | [../campus/app/guides/README.md](../campus/app/guides/README.md) | How a course outline becomes a study guide |
-| [tuktuk.md](tuktuk.md) | The live tuk-tuk map |
+| [tuktuk.md](tuktuk.md) | Tuk-tuk rides, for students and drivers |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | How to help |
 
 **The campus in 3D**

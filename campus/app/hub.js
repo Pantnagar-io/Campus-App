@@ -59,7 +59,7 @@
     // People waiting to be let in, for those who may decide.
     const asks = async (box, only) => { let l; try { l = (await C.groupAsks()).filter((a) => !only || a.space === only); } catch { return; } if (!box.isConnected) return;
       box.innerHTML = l.length ? `<h2>Waiting for you</h2>${ul(l.map((a) => `<li><div class="row">${A.face(a.name, "t", a.icon)}<span class="mid"><b>${esc(a.name)}</b>${A.mail(a.person)}<small>${esc(a.line)}${only ? "" : "<br>wants to join " + esc(a.group_name)}</small></span><button class="btn sm main" data-yes>Let in</button><button class="btn sm" data-no aria-label="Do not let ${esc(a.name)} in">No</button></div></li>`).join(""))}` : "";
-      [...box.querySelectorAll("li")].forEach((li, i) => { const act = (yes) => async () => { for (const b of li.querySelectorAll("button")) b.disabled = true; try { await C.groupLet(l[i].space, l[i].person, yes); li.remove(); if (!box.querySelector("li")) box.innerHTML = ""; } catch (e) { toast(C.say(e)); } }; li.querySelector("[data-yes]").onclick = act(true); li.querySelector("[data-no]").onclick = act(false); }); };
+      [...box.querySelectorAll("li")].forEach((li, i) => { const act = (yes) => async () => { for (const b of li.querySelectorAll("button")) b.disabled = true; try { await C.groupLet(l[i].space, l[i].person, yes); li.remove(); if (!box.querySelector("li")) box.innerHTML = ""; } catch (e) { for (const b of li.querySelectorAll("button")) b.disabled = false; toast(C.say(e)); } }; li.querySelector("[data-yes]").onclick = act(true); li.querySelector("[data-no]").onclick = act(false); }); };
     A.groupAsks = asks;
 
     S.groups = async (_, q) => {
