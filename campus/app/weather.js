@@ -161,7 +161,7 @@
     S.sky = () => {
       const app = document.getElementById("app") || document.querySelector("main"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, day0 = A.dayStart(Date.now()); let off = null, day = 0, play = 0, view = null, wasDay = -1;
       app.innerHTML = `<section id="skyview"><canvas role="img" aria-label="The centre of campus seen from the air, looking south, with the light of the chosen time"></canvas><i class="rain" hidden></i>
-        <header><a class="round" href="#home" aria-label="Back">←</a><h1 tabindex="-1"><span data-when></span><b data-temp></b></h1></header>
+        <header><a class="round" href="${A.front()}" aria-label="Back">←</a><h1 tabindex="-1"><span data-when></span><b data-temp></b></h1></header>
         <footer><dl data-facts></dl><input type="range" min="0" max="1439" step="1" data-time aria-label="Time of day"><div class="when"><div role="group" aria-label="Day" data-days></div><button class="btn" data-now>Now</button>${calm ? "" : '<button class="btn main" data-play>Play the day</button>'}</div><p data-from></p></footer></section>`;
       const box = app.querySelector("#skyview"), $ = (q) => box.querySelector(q), cv = $("canvas"), time = $("[data-time]");
       const at = () => (off == null ? Date.now() : day0 + day * 864e5 + off * 6e4), num = (v, d = 0) => (Number.isFinite(v) ? v.toFixed(d) : "–");

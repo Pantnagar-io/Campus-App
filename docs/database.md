@@ -12,7 +12,7 @@ The secret (`service_role`) key must never be in this repository. The build stop
 
 | Area | Tables |
 | --- | --- |
-| People | `profiles`, `student_ids`, `person_reports` |
+| People | `profiles`, `student_ids`, `person_reports`, `agreements` (who said yes to which version of the terms, and who said that they are 18 or older, each with its time; never a date of birth) |
 | Groups | `spaces`, `space_members`, `space_asks`, `space_admins`, `posts`, `post_reports` |
 | Messages | `messages` (about an offer), `direct` (between two people), `reacts`, `room_marks` (seen and muted) |
 | Discussions | `talk`, `talk_likes`, `talk_reports` |

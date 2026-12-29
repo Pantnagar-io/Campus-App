@@ -17,14 +17,17 @@
 
     // --- Sign in, and who you are -----------------------------------------------------------------------------
     // The screen to show first, or null when the person may go on.
-    // Phone numbers for emergencies never need an account.
+    // Phone numbers for emergencies never need an account, and guests may open more (entry.js).
+    A.entryScreens({ S, app, $, page, esc, icon, ul, toast, removeBtn, go });
     // The iPhone keeps an installed app apart from Safari, so the person logs in once more there. This mark (no name, no number)
     // travels with it, and the installed app then opens at "Log in", not at "Create account".
     A.gate = () => { if (C.session && !document.cookie.includes(HERE)) document.cookie = HERE + ";path=" + location.pathname + ";max-age=31536000;SameSite=Lax" + (location.protocol === "https:" ? ";Secure" : ""); return gate(); };
-    const gate = () => (!C.on || ["#help", "#about"].includes(location.hash) ? null : !C.session ? S.login : !(C.profile && C.profile.ready) ? S.me : null);
+    const gate = () => (!C.on ? null : !C.session ? (A.guestMay(location.hash, S) ? ((ways.at = "hello"), null) : S.login) : ["#help", "#about"].includes(location.hash) ? null : !C.profile && !C.saidYes() ? S.noprofile : !(C.profile && C.profile.ready) ? (C.saidYes() ? S.me : S.agenew) : C.mustAgree ? S.agree : A.mustAskOnce() ? S.ageonce : null);
     const DRIVER = "Driver", DUTY = "../tuktuk/#driver", keepDriver = (name, tag) => { try { const w = (k, x) => localStorage.setItem("tuktuk-" + k, JSON.stringify(x)); w("role", "driver"); if (name) w("name", name); if (tag) w("tag", tag); } catch { /* typed again on the driver page */ } };
-    // Welcome, then one question at a time. `ways.at`: hello, enter, or the step of registering (1 to 3).
-    const HERE = "pantnagar_joined=1", ways = { at: navigator.standalone === true && document.cookie.includes(HERE) ? "enter" : "hello", v: { by: "phone" } }, BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+    // Welcome, then one question at a time. `ways.at`: hello, enter, young, or a step of WAY[ways.way]. The age and the yes to the
+    // terms are one step ("age", drawn by A.askAge in entry.js) and come before everything else.
+    const WAY = { join: ["age", 1, 2, 3, 4], driver: ["age", "d1", "d2"], google: ["age"] };
+    const HERE = "pantnagar_joined=1", ways = { at: navigator.standalone === true && document.cookie.includes(HERE) ? "enter" : "hello", way: "join", hi: false, from: "hello", v: { by: "phone" } }, BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
     const pick = (name, title, list, on) => `<fieldset class="opts"><legend>${title}</legend>${list.map((x) => `<label><input type="radio" name="${name}" value="${esc(x)}"${x === on ? " checked" : ""}><span>${esc(x)}</span></label>`).join("")}</fieldset>`;
     const secret = (join, pin, hi) => `<label>${hi ? "पिन / PIN" : pin ? "PIN" : join ? "Password" : "PIN or password"}${join ? ` <small>(${hi ? "6 अंक, याद रखें" : pin ? "6 digits, remember it" : "8 or more characters"})</small>` : ""}<span class="pw"><input name="password" type="password" maxlength="72"${pin && join ? ' inputmode="numeric"' : ""} autocomplete="${join ? "new" : "current"}-password" required><button type="button" data-eye aria-pressed="false">Show</button></span></label>`;
     const tel = (hi) => `<label>${hi ? "मोबाइल नंबर / Mobile number" : "Mobile number"}<input name="email" type="tel" inputmode="tel" maxlength="16" autocomplete="tel-national" placeholder="98765 43210" required value="${esc(A.phone(ways.v.email) ? ways.v.email : "")}"></label>`;
@@ -52,28 +55,55 @@
     const FACE = { student: "study", alumni: "cap", teacher: "board", retired: "leaf", staff: "key" };
     const roles = (on) => `<div class="who">${Object.entries(A.ROLES).map(([k, [t, s]]) => `<button type="button" data-role="${k}" class="r-${k}" aria-pressed="${on === k}">${icon(FACE[k])}<span><b>${t}</b><small>${s}</small></span></button>`).join("")}</div>`;
     const SEEN = "This puts you in your groups. Your number and email always stay private.";
+    // Yes to the terms, for people who already have an account: once for each version. New people say it when they register.
+    S.agree = () => {
+      page("Before you go on", `<p class="dim">Please read this once. <span lang="hi">एक बार पढ़ लीजिए।</span></p><form novalidate>${A.deal()}<p class="err" role="alert"></p><button class="btn main">I agree</button></form><p class="dim">Do not agree? Sign out, or delete your account for good.</p><div class="acts"><button type="button" class="btn" data-out>Sign out</button><button type="button" class="btn stop" data-del>Delete</button></div>`, "");
+      onForm((x) => {
+        const bad = A.badAgree(x); if (bad) return bad;
+        const b = $("form .main"); b.disabled = true; $(".err").textContent = "";
+        C.agree().then(() => { if (C.profile && C.profile.year === DRIVER) { keepDriver(C.profile.name); location.href = DUTY; } else go(); }).catch((e) => { b.disabled = false; $(".err").textContent = C.say(e); });
+        return "";
+      });
+      bindLeave();
+    };
+    const bindLeave = () => {
+      const o = $("[data-out]"), d = $("[data-del]");
+      if (o) o.onclick = async () => { await C.signOut(); location.hash = "#home"; go(); };
+      if (d) removeBtn(d, async () => { d.disabled = true; try { await C.deleteMe(); toast("Your account is deleted."); location.hash = "#home"; go(); } catch (e) { d.disabled = false; toast(C.say(e)); } });
+    };
     S.login = () => {
       const link = /^#join\/(\w+)$/.exec(location.hash); if (link && A.ROLES[link[1]] && !ways.v.role) ways.v.role = link[1];
-      if (location.hash === "#driver" && ways.at === "hello") ways.at = "d1";
-      const W = C.ways, v = ways.v, at = ways.at, hi = at === "d1" || at === "d2", join = at !== "enter", first = String(v.name || "").trim().split(/\s+/)[0], to = (x) => { ways.at = x; S.login(); scrollTo(0, 0); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
-      const google = W.google ? (inapp ? `<a class="btn glass" href="${esc(chrome())}">${/iPhone|iPad/.test(navigator.userAgent) ? "Open in Safari" : "Open in Chrome"} to use Google</a>` : `<button type="button" class="btn google" data-in>${G}<span>Continue with Google</span></button>`) : "";
+      const begin = (way) => { ways.from = ways.at === "enter" ? "enter" : "hello"; ways.way = way; ways.hi = way === "driver"; return "age"; };
+      if (ways.at === "hello") { if (location.hash === "#driver") ways.at = begin("driver"); else if (location.hash === "#join") ways.at = begin("join"); else if (location.hash === "#join?login") ways.at = "enter"; }
+      const W = C.ways, v = ways.v, at = ways.at, hi = at === "d1" || at === "d2", join = at !== "enter", steps = WAY[ways.way], n = steps.indexOf(at) + 1, first = String(v.name || "").trim().split(/\s+/)[0], to = (x) => { ways.at = x; S.login(); scrollTo(0, 0); const h = $("h1"); if (h) h.focus({ preventScroll: true }); };
+      const bars = steps.length > 1 ? `<div class="bars" role="img" aria-label="Step ${n} of ${steps.length}">${steps.map((_, k) => `<i${k < n ? ' class="on"' : ""}></i>`).join("")}</div>` : "";
+      // One step back. The addresses that lead straight into registering must not lead there again.
+      const back = () => { const k = steps.indexOf(at); if (k > 0) { to(steps[k - 1]); return; } if (/^#(driver|join(\?login)?)$/.test(location.hash)) history.replaceState(null, "", "#home"); to(at === "age" ? ways.from : "hello"); };
+      const toGoogle = async (have, b, err) => { b.disabled = true; try { await C.signIn(have); } catch { b.disabled = false; err.textContent = "No internet. Try again."; } }, lang = (x) => { ways.hi = x; };
+      if (at === "age") {
+        const g = ways.way === "google", old = g && ways.from === "enter";
+        A.askAge({ hi: ways.hi, lang, bars, back, after: old ? '<button type="button" class="plain" data-have>I already have an account here</button>' : ways.way === "driver" ? '<button type="button" class="plain" data-enter>पहले से खाता है? Log in</button>' : "", bind: () => { const b = $("[data-have]"), l = $("[data-enter]"); if (b) b.onclick = () => toGoogle(true, b, $(".err")); if (l) l.onclick = () => to("enter"); },
+          adult: (b, err) => { C.sayYes(true); if (g) toGoogle(false, b, err); else to(steps[1]); }, young: () => { C.sayYes(false); to("young"); } });
+        return;
+      }
+      if (at === "young") { A.tooYoung({ hi: ways.hi, lang, back: () => to("age"), leave: () => { ways.at = "hello"; } }); return; }
+      const google = W.google ? (inapp ? `<a class="btn glass" href="${esc(chrome())}">${/iPhone|iPad/.test(navigator.userAgent) ? "Open in Safari" : "Open in Chrome"} to use Google</a>` : `<button type="button" class="btn google" data-to="google">${G}<span>Continue with Google</span></button>`) : "";
       if (at === "hello" || !W.password) {
         A.shutters();
-        app.innerHTML = `<div class="gate hills">${A.view("dawn", false, true).back}${A.view("dawn", false, true).front}<div class="mark"><img src="logo-poster-192.png" alt=""><button class="pill" data-install hidden>Install the app</button></div><div class="in"><h1 tabindex="-1">Pantnagar Campus</h1><p>${{ alumni: "Find your batch again", retired: "Your students are here", teacher: "Talk to your students in one place" }[v.role] || "One app for Pantnagar"}</p><p class="err" role="alert">${esc(C.error)}</p>${W.password ? '<button class="btn main" data-to="1">Create account</button><button class="btn glass" data-to="enter">Log in</button><button class="plain" data-to="d1">टुक-टुक चलाते हैं? I drive a tuk-tuk</button>' : ""}${google}<p class="small">By continuing you agree to the <a href="../terms.html">terms</a> and <a href="../privacy.html">privacy policy</a>. Made by students, not an official university service. <a href="#help">Emergency numbers</a></p></div></div>`;
+        app.innerHTML = `<div class="gate hills">${A.view("dawn", false, true).back}${A.view("dawn", false, true).front}<div class="mark"><img src="logo-poster-192.png" alt=""><button class="pill" data-install hidden>Install the app</button></div><div class="in"><h1 tabindex="-1">Pantnagar Campus</h1><p>${{ alumni: "Find your batch again", retired: "Your students are here", teacher: "Talk to your students in one place" }[v.role] || "One app for Pantnagar"}</p><p class="err" role="alert">${esc(C.error)}</p>${W.password ? '<button class="btn main" data-to="join">Create account</button><button class="btn glass" data-to="enter">Log in</button><button class="plain" data-to="driver">टुक-टुक चलाते हैं? I drive a tuk-tuk</button>' : ""}${google}<a class="btn glass" href="#guest">Look around without an account</a><p class="small"><a href="../terms.html">Terms</a> and <a href="../privacy.html">privacy policy</a>. Made by students, not an official university service. <a href="#help">Emergency numbers</a></p></div></div>`;
       } else {
-        const T = { enter: ["Welcome back", ""], 1: ["Who are you?", ""], 2: ["What is your name?", "Others see it when you post or write."], 3: [`Hi ${esc(first)}.`, SEEN], 4: ["Last one. How will you log in?", "Only you can see this."], d1: ["आपका नाम और ऑटो", "Your name and auto"], d2: ["फ़ोन नंबर और पिन", "SMS नहीं आएगा। अपना पिन खुद चुनें। No SMS will come: choose your own PIN."] }[at], n = hi ? +at[1] : at, all = hi ? 2 : 4;
+        const T = { enter: ["Welcome back", ""], 1: ["Who are you?", ""], 2: ["What is your name?", "Others see it when you post or write."], 3: [`Hi ${esc(first)}.`, SEEN], 4: ["Last one. How will you log in?", "Only you can see this."], d1: ["आपका नाम और ऑटो", "Your name and auto"], d2: ["फ़ोन नंबर और पिन", "SMS नहीं आएगा। अपना पिन खुद चुनें। No SMS will come: choose your own PIN."] }[at];
         const F = { enter: `<label>Mobile number or email<input name="email" maxlength="120" autocomplete="username" autocapitalize="off" spellcheck="false" required value="${esc(v.email)}"></label>${secret(false)}`, 1: roles(v.role), 2: `<label>Full name<input name="name" maxlength="60" autocomplete="name" required value="${esc(v.name)}"></label>`, 3: ask(v.role, v), 4: ident(), d1: `<label>नाम / Name<input name="name" maxlength="60" autocomplete="name" required value="${esc(v.name)}"></label><label>ऑटो नंबर / Auto number<input name="tag" maxlength="14" autocapitalize="characters" autocomplete="off" placeholder="UK06 TA 1234" required value="${esc(v.tag)}"></label>`, d2: tel(true) + secret(true, true, true) }[at];
         const B = { enter: "Log in", 1: "Next", 2: "Next", 3: "Next", 4: "Create my account", d1: "आगे / Next", d2: "खाता बनाएं / Create account" }[at];
-        app.innerHTML = `<div class="gate form"><div class="in"><div class="steps"><button type="button" class="back" data-back aria-label="Back">${BACK}</button>${join ? `<div class="bars" role="img" aria-label="Step ${n} of ${all}">${Array.from({ length: all }, (_, k) => `<i${k < n ? ' class="on"' : ""}></i>`).join("")}</div>` : ""}</div><h1 tabindex="-1">${T[0]}</h1>${T[1] ? `<p class="dim">${T[1]}</p>` : ""}<form novalidate>${F}<p class="err" role="alert">${esc(C.error)}</p>${at === 1 ? "" : `<button class="btn main">${B}</button>`}</form>${at === "enter" ? google : ""}<p class="small">${at === "enter" ? 'Forgot your PIN or password? <a href="mailto:teerthasrirathodbanoth@gmail.com?subject=Pantnagar%20Campus%3A%20password">Write to us</a>' : at === 4 ? "You can delete your account at any time." : at === "d1" ? '<button type="button" class="plain" data-to="enter">पहले से खाता है? Log in</button>' : ""}</p></div></div>`;
+        app.innerHTML = `<div class="gate form"><div class="in"><div class="steps"><button type="button" class="back" data-back aria-label="Back">${BACK}</button>${join ? bars : ""}</div><h1 tabindex="-1">${T[0]}</h1>${T[1] ? `<p class="dim">${T[1]}</p>` : ""}<form novalidate>${F}<p class="err" role="alert">${esc(C.error)}</p>${at === 1 ? "" : `<button class="btn main">${B}</button>`}</form>${at === "enter" ? google : ""}<p class="small">${at === "enter" ? 'Forgot your PIN or password? <a href="mailto:teerthasrirathodbanoth@gmail.com?subject=Pantnagar%20Campus%3A%20password">Write to us</a>' : at === 4 ? "You can delete your account at any time." : ""}</p></div></div>`;
       }
       C.error = ""; A.install.bind();
-      for (const b of app.querySelectorAll("[data-to]")) b.onclick = () => to(b.dataset.to === "1" ? 1 : b.dataset.to);
+      for (const b of app.querySelectorAll("[data-to]")) b.onclick = () => to(WAY[b.dataset.to] ? begin(b.dataset.to) : b.dataset.to);
       for (const b of app.querySelectorAll("[data-role]")) b.onclick = () => { v.role = b.dataset.role; to(2); };
-      const g = $("[data-in]"); if (g) g.onclick = async () => { g.disabled = true; try { await C.signIn(); } catch { g.disabled = false; $(".err").textContent = "No internet. Try again."; } };
       const f = $("form"); if (!f) return;
       if (at === 3) bindAsk(v.role);
       const hold = () => { const x = Object.fromEntries(new FormData(f)); delete x.password; Object.assign(v, x); };
-      $("[data-back]").onclick = () => { hold(); if (at === "d1" && location.hash === "#driver") location.hash = "#home"; to(at === "d2" ? "d1" : typeof at === "number" && at > 1 ? at - 1 : "hello"); };
+      $("[data-back]").onclick = () => { hold(); back(); };
       for (const b of app.querySelectorAll("[data-by]")) b.onclick = () => { hold(); v.by = b.dataset.by; S.login(); };
       const eye = $("[data-eye]"); if (eye) eye.onclick = () => { const i = $("[name=password]"), on = i.type === "password"; i.type = on ? "text" : "password"; eye.textContent = on ? "Hide" : "Show"; eye.setAttribute("aria-pressed", on); };
       onForm((x) => {
@@ -82,9 +112,9 @@
         if (bad) return bad;
         if (at === "d1" && !/\d/.test(x.tag)) return "ऑटो नंबर लिखें। Write the auto number.";
         if (at === "d2" && !A.phone(x.email)) return "10 अंक का मोबाइल नंबर लिखें। Write a 10-digit mobile number.";
-        if (join && !last) { hold(); to(at === "d1" ? "d2" : at + 1); return ""; }
+        if (join && !last) { hold(); to(steps[n]); return ""; }
         const b = $("form .main"), was = b.textContent, whole = { ...v, ...x, who: hi ? { role: "driver", college: "Tuk-tuk driver", year: DRIVER } : join ? A.readWho(v.role, v).profile : null }; b.disabled = true; b.textContent = "One moment…"; $(".err").textContent = "";
-        (join ? C.join(whole) : C.enter(x.email, x.password)).then(() => { ways.v = { by: "phone" }; ways.at = "hello"; if (C.profile && C.profile.year === DRIVER) { keepDriver(C.profile.name, whole.tag && String(whole.tag).trim().toUpperCase()); location.href = DUTY; return; } toast("Welcome, " + ((C.profile && C.profile.name) || "").split(" ")[0]); go(); }).catch((e) => { if (C.session) { go(); return; } b.disabled = false; b.textContent = was; hold(); if (/already registered/.test(C.say(e))) { C.error = C.say(e); to("enter"); } else $(".err").textContent = C.say(e); });
+        (join ? C.join(whole) : C.enter(x.email, x.password)).then(() => { ways.v = { by: "phone" }; ways.at = "hello"; if (C.mustAgree) { go(); return; } if (C.profile && C.profile.year === DRIVER) { keepDriver(C.profile.name, whole.tag && String(whole.tag).trim().toUpperCase()); location.href = DUTY; return; } toast("Welcome, " + ((C.profile && C.profile.name) || "").split(" ")[0]); go(); }).catch((e) => { if (C.session) { go(); return; } b.disabled = false; b.textContent = was; hold(); if (/already registered/.test(C.say(e))) { C.error = C.say(e); to("enter"); } else $(".err").textContent = C.say(e); });
         return "";
       });
     };
@@ -115,9 +145,7 @@
         return "";
       });
       sw($("[data-switch]"));
-      const o = $("[data-out]"), d = $("[data-del]");
-      if (o) o.onclick = async () => { await C.signOut(); location.hash = "#home"; go(); };
-      if (d) removeBtn(d, async () => { d.disabled = true; try { await C.deleteMe(); toast("Your account is deleted."); location.hash = "#home"; go(); } catch (e) { d.disabled = false; toast(C.say(e)); } });
+      bindLeave();
     };
     // --- Notifications ----------------------------------------------------------------------------------------
     const NOIOS = "On iPhone, install the app first, then turn this on inside it.";

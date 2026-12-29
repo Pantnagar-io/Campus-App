@@ -512,7 +512,7 @@ const pretend = async ({ files, broken = "", stuck = "" }) => {
   };
   const w = { location: { protocol: "https:", href: "https://example.org/app/" }, localStorage: { ...keep, removeItem: (k) => keep.m.delete(k) }, fetch, Blob, URL, URLSearchParams, crypto: globalThis.crypto, navigator: {}, console, setTimeout, clearTimeout };
   w.window = w; vm.createContext(w); for (const f of ["logic.js", "cloud.js"]) vm.runInContext(fs.readFileSync(path.join(root, "campus/app", f), "utf8"), w);
-  return { C: w.CampusApp.cloud, did, files };
+  return { C: w.CampusApp.cloud, did, files, box: w };
 };
 test("deleting an account takes every file with it first, also more than a thousand", async () => {
   const p = await pretend({ files: { cards: ["c.jpg"], offers: ["face-1.jpg"], study: ["s.pdf"], talk: Array.from({ length: 1203 }, (_, i) => i + ".jpg"), chat: ["old.jpg"] } });
@@ -528,6 +528,30 @@ test("an account stays when one of its files could not be deleted", async () => 
 test("every box of files in the database is emptied when an account is deleted", () => {
   const dir = path.join(root, "supabase/migrations"), made = fs.readdirSync(dir).flatMap((f) => [...fs.readFileSync(path.join(dir, f), "utf8").matchAll(/insert into storage\.buckets [^;]*?values \('(\w+)'/g)].map((m) => m[1]));
   const said = /C\.BOXES = (\[[^\]]*\])/.exec(fs.readFileSync(path.join(root, "campus/app/cloud.js"), "utf8"))[1]; assert.deepEqual(JSON.parse(said).sort(), made.sort());
+});
+
+// The same pretend phone, with a server that knows agreements. `said`: the version agreed to so far; `old`: a database without them.
+const asked = async ({ said = null, old = false, profile = {} } = {}) => {
+  const p = await pretend({ files: {} }), w = p.C, sent = []; p.box.CampusApp.TERMS = A.TERMS; p.box.CampusApp.weak = () => "";
+  p.box.fetch = async (url, o = {}) => {
+    const answer = (v, status = 200) => ({ ok: status < 400, status, json: async () => v, text: async () => JSON.stringify(v) }), body = typeof o.body === "string" ? JSON.parse(o.body) : {};
+    if (url.endsWith("config.json")) return answer({ supabaseUrl: "https://example.supabase.co", supabaseAnonKey: "k" });
+    if (/signup|token/.test(url)) return answer({ access_token: "t", refresh_token: "r", user: { id: "00000000-0000-4000-8000-000000000001", email: "" } });
+    if (/profiles/.test(url)) return answer([{ id: "x", ready: true, ...profile }]);
+    if (/rpc\/(my_)?agree/.test(url)) { if (old) return answer({ code: "PGRST202", message: "no such function" }, 404); if (/my_/.test(url)) return answer(said); sent.push(body); return answer(null); }
+    return answer(null);
+  };
+  return { C: w, sent };
+};
+test("the terms: no yes without a tick, and the version is the date on the pages", () => {
+  assert.ok(A.badAgree({})); assert.ok(A.badAgree({ terms: "" })); assert.equal(A.badAgree({ terms: "yes" }), "");
+  const day = (f) => { const [, d, m, y] = /Last changed (\d+) (\w+) (\d{4})/.exec(fs.readFileSync(path.join(root, "campus/legal", f), "utf8")); return `${y}-${String(1 + "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(m.slice(0, 3)) / 3).padStart(2, "0")}-${d.padStart(2, "0")}`; };
+  assert.equal(A.TERMS, [day("terms.html"), day("privacy.html")].sort()[1], "change A.TERMS together with the pages");
+});
+test("the terms: people are asked once for each version, and nobody is locked out by an older database", async () => {
+  for (const [o, must] of [[{ said: null }, true], [{ said: "2026-01-01" }, true], [{ said: A.TERMS }, false], [{ said: "2099-01-01" }, false], [{ old: true }, false]]) { const { C } = await asked(o); await C.enter("a@example.org", "x"); assert.equal(C.mustAgree, must, JSON.stringify(o)); }
+  const { C, sent } = await asked(); await C.enter("a@example.org", "x"); await C.agree(); assert.equal(C.mustAgree, false); assert.deepEqual(plain(sent), [{ version: A.TERMS, adult: false }], "nobody says an age for them");
+  const n = await asked(); n.C.forget(); n.C.sayYes(true); await n.C.join({ name: "Asha Rani", email: "a@example.org", password: "x", who: {} }); assert.equal(n.C.mustAgree, false); assert.deepEqual(plain(n.sent), [{ version: A.TERMS, adult: true }], "kept while registering");
 });
 
 test("the barcode on a student card gives the number and the way up; a card needs number, name and one proof of the university", () => {

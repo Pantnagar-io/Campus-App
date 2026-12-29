@@ -14,7 +14,7 @@ It is made by students and is not an official university service.
 | **Market** | Things, skills and services; Wanted; shops with menus and an order list | `market.js`, `wanted.js`, `shops.js` |
 | **People** | Messages, groups, finding people, colleges and departments | `hub.js`, `chat.js`, `people.js`, `ids.js` |
 
-Shared by all: `logic.js` (records on the phone and calculations), `cloud.js` (every request to the server), `cloudui.js` (sign-in, account, notices), `safety.js`, `team.js` and `usage.js` (for the people who run the app), `icons.js`, `art.js`, `style.css`.
+Shared by all: `logic.js` (records on the phone and calculations), `cloud.js` (every request to the server), `cloudui.js` (sign-in, account, notices), `entry.js` (what opens without an account, the age question), `safety.js`, `team.js` and `usage.js` (for the people who run the app), `icons.js`, `art.js`, `style.css`.
 
 ## What is shared, and what stays on the phone
 
@@ -48,7 +48,15 @@ Shared by all: `logic.js` (records on the phone and calculations), `cloud.js` (e
 - A phone number is stored as `91…@phone.pantnagar.invalid`, an address that can never get mail (`A.loginId`).
 - There is no automatic way to reset a forgotten password yet: that needs the project's own email sender or paid SMS.
 - Hostel groups ask for the student ID card. It is read on the student's own phone and the photo is not sent.
-- Emergency numbers open without an account.
+- **Accounts only from 18.** The app asks for the month and year of birth before the name, the phone number and Google, together with the yes to the terms, on every way in (`#join`, `#driver`, "Continue with Google"). In the birthday month a person still counts as younger, because the day is not asked. The answer is worked out on the phone (`A.readAge` in `entry.js`); only "said 18 or older" and the yes with its version are kept (`agree`, table `agreements`). It is the person's word, not proof.
+- Google makes an account as soon as somebody is back from it. Who says "I already have an account here" and has none is asked before anything else, and the empty account is deleted if they are younger (`S.agenew`).
+- **Asking everybody who already has an account is built and switched off** (`A.AGE_ONCE` in `entry.js`): the day on which accounts of people under 18 close, and what happens to accounts that never answer, are not decided. Until then they are only asked for their yes to the terms, once for each version (`S.agree`, `A.TERMS` in `who.js`: change it together with the pages).
+
+## Without an account
+
+The screens in `A.OPEN` (`entry.js`) open for everybody; `#guest` lists them. Everything else shows the welcome screen, also a new screen that nobody added to the list. Before you add one, check that it works without a login, sends nothing about the guest to our server (the crash alarm sends only which screen broke, without a person), and shows no person who uses the app. `tools/entry.test.mjs` holds the list a second time, on purpose.
+
+What a guest chooses, such as exams and finished topics, stays on the phone and is still there after they make an account.
 
 ## Installing and alerts
 

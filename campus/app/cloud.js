@@ -4,10 +4,10 @@
 (() => {
   "use strict";
   const A = (window.CampusApp = window.CampusApp || {});
-  const KEY = "pantnagar-app:v1:session", ON = "pantnagar-app:v1:cloud", WHO = "pantnagar-app:v1:profile", VER = "pantnagar-app:v1:verifier", BACK = "pantnagar-app:v1:back", WAYS = "pantnagar-app:v1:ways";
+  const KEY = "pantnagar-app:v1:session", ON = "pantnagar-app:v1:cloud", WHO = "pantnagar-app:v1:profile", VER = "pantnagar-app:v1:verifier", BACK = "pantnagar-app:v1:back", WAYS = "pantnagar-app:v1:ways", MUST = "pantnagar-app:v1:must-agree", SAID = "pantnagar-app:v1:said-yes";
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage is blocked: signed in until the page closes */ } };
-  const C = (A.cloud = { on: /^http/.test(location.protocol) && read(ON) !== false, session: read(KEY), profile: read(WHO), error: "", busy: false, ways: read(WAYS) || { password: true, google: true } });  // registering is shown at once, also when the internet is slow
+  const C = (A.cloud = { on: /^http/.test(location.protocol) && read(ON) !== false, session: read(KEY), profile: read(WHO), mustAgree: !!read(MUST), error: "", busy: false, ways: read(WAYS) || { password: true, google: true } });  // registering is shown at once, also when the internet is slow
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   let cfg = null, renewing = null;
   C.isId = (s) => UUID.test(String(s));
@@ -23,8 +23,17 @@
     if (!r.ok) throw Object.assign(new Error((v && (v.message || v.msg || v.error_description || v.error)) || "HTTP " + r.status), { status: r.status, code: v && (v.code || v.error_code) });
     return v;
   };
-  const keep = (v) => { C.session = { access: v.access_token, refresh: v.refresh_token, until: Date.now() + (v.expires_in || 3600) * 1000, uid: v.user.id, email: v.user.email || "" }; write(KEY, C.session); };
-  C.forget = () => { C.session = C.profile = null; write(KEY, null); write(WHO, null); };
+  // A new person's yes: 18 or older (never the month or year, see entry.js), and yes to this version of the terms. `who` is empty until
+  // there is an account and then its number, so that it never counts for the next person on this phone. `kept`: the server has it,
+  // with the server's time.
+  let said = read(SAID);
+  const setSaid = (v) => { said = v; write(SAID, v); }, must = (on) => { C.mustAgree = on; write(MUST, on || null); };
+  C.sayYes = (yes) => { setSaid(yes ? { who: C.uid(), version: A.TERMS, kept: false } : null); if (yes && C.session) return tellYes(); };
+  C.saidYes = () => !!said && said.who === C.uid();
+  const agree = (version, adult) => call("/rest/v1/rpc/agree", { method: "POST", body: { version, adult } });
+  const tellYes = async () => { if (!C.session || !C.saidYes() || said.kept) return; C.askAge = false; const a = said; try { await agree(a.version, true); if (said === a) setSaid({ ...a, kept: true }); } catch { /* no internet, or the database cannot keep it yet: sent when the app opens again */ } };
+  const keep = (v) => { C.session = { access: v.access_token, refresh: v.refresh_token, until: Date.now() + (v.expires_in || 3600) * 1000, uid: v.user.id, email: v.user.email || "" }; write(KEY, C.session); if (said && !said.who) setSaid({ ...said, who: C.uid() }); };
+  C.forget = () => { setSaid(null); must(false); C.askAge = false; C.session = C.profile = null; write(KEY, null); write(WHO, null); };
   const token = async () => {
     if (!C.session) throw new Error("signed out");
     if (C.session.until - Date.now() > 60000) return C.session.access;
@@ -36,7 +45,9 @@
 
   // --- Sign in with Google (code flow with a one-time secret kept on this phone) ---
   const b64 = (u) => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  C.signIn = async () => {
+  // Google sends the name and email as soon as it opens, so the age and the yes come first. `have`: the person says that they have an account.
+  C.signIn = async (have) => {
+    if (have) C.sayYes(false); else if (!C.saidYes()) throw new Error("age first");
     const c = await config(), secret = b64(crypto.getRandomValues(new Uint8Array(48))), hash = b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))));
     write(VER, secret); write(BACK, location.hash);
     location.href = `${c.supabaseUrl}/auth/v1/authorize?` + new URLSearchParams({ provider: "google", redirect_to: C.here(), code_challenge: hash, code_challenge_method: "s256", prompt: "select_account" });
@@ -44,6 +55,7 @@
   // Called once when the page opens. Resolves when it is known whether sign-in is available and who is here.
   C.start = async ({ installed }) => {
     const q = new URLSearchParams(location.search), code = q.get("code"), bad = q.get("error_description") || q.get("error");
+    if (!code && !C.session) C.sayYes(false);   // said by somebody who then left without an account
     if (code || bad) {
       const back = read(BACK) || ""; history.replaceState(null, "", C.here() + (/^#[\w/-]*/.test(back) ? back : ""));
       if (bad) C.error = /denied/i.test(bad) ? "Sign-in was cancelled." : "Google sign-in did not work. Try again.";
@@ -57,7 +69,15 @@
   };
   const load = async (installed) => {
     const me = await call(`/rest/v1/profiles?id=eq.${C.uid()}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: { last_seen: new Date().toISOString(), ...(installed ? { installed: true } : {}) } });
-    if (me && me[0]) { C.profile = me[0]; write(WHO, C.profile); } else C.forget();
+    if (me && me[0]) { C.profile = me[0]; write(WHO, C.profile); } else { C.forget(); return; }
+    await tellYes();
+    try { must(!(C.saidYes() && !said.kept && said.version >= A.TERMS) && !((await call("/rest/v1/rpc/my_agreement", { method: "POST", body: {} })) >= A.TERMS)); } catch { /* offline, or a database without this yet: nobody is kept out */ }
+    if (A.ageOnce && A.ageOnce() && !C.saidYes()) try { C.askAge = !(await call("/rest/v1/rpc/said_adult", { method: "POST", body: {} })); } catch { /* not known: nobody is asked */ }
+  };
+  // For people who already have an account: yes to today's terms. The age is asked by itself (A.AGE_ONCE in entry.js).
+  C.agree = async () => {
+    try { await agree(A.TERMS, false); } catch (e) { if (e.code !== "PGRST202") throw e; } // the database does not have it yet
+    must(false);
   };
   // --- Register and log in with a password. The password goes to Supabase only and is never kept here. ---
   // `email` may also be a phone number (see A.loginId). Nothing is sent to either, so neither is proven.
@@ -71,11 +91,12 @@
   };
   // `who` is what A.readWho made of the answers.
   C.join = async ({ name, email, password, who }) => {
+    if (!C.saidYes()) throw new Error("age first");
     const v = await plain("/auth/v1/signup", { method: "POST", body: { email: A.loginId(email), password } });
     if (!v || !v.access_token) throw new Error("no session");
-    keep(v); await C.saveProfile({ name: A.text(name, 60), ...who });
+    keep(v); await tellYes(); await C.saveProfile({ name: A.text(name, 60), ...who });
   };
-  C.enter = async (email, password) => { keep(await plain("/auth/v1/token?grant_type=password", { method: "POST", body: { email: A.loginId(email), password } })); await load(false); };
+  C.enter = async (email, password) => { C.sayYes(false); keep(await plain("/auth/v1/token?grant_type=password", { method: "POST", body: { email: A.loginId(email), password } })); await load(false); };
   C.saveProfile = async (v) => {
     const put = (b) => call(`/rest/v1/profiles?id=eq.${C.uid()}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: { ...b, ready: true } });
     let r; try { r = await put(v); } catch (e) { if (e.code !== "PGRST204") throw e; r = await put({ name: v.name, college: v.college, year: v.year }); } // the database does not have the newer columns yet
@@ -92,6 +113,11 @@
       gone = new Set(l.map((f) => f.name));
       await call(`/storage/v1/object/${box}`, { method: "DELETE", body: { prefixes: l.map((f) => `${C.uid()}/${f.name}`) } });
     }
+  };
+  // Deletes an account that was never filled in. Asked fresh, because it may have been finished on another phone: then it stays.
+  C.dropEmpty = async () => {
+    const l = await call(`/rest/v1/profiles?id=eq.${C.uid()}`); if (l && l[0] && l[0].ready) { C.profile = l[0]; write(WHO, C.profile); return false; }
+    await C.deleteMe(); return true;
   };
   C.deleteMe = async () => {
     for (const box of C.BOXES) await C.emptyBox(box);
