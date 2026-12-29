@@ -108,3 +108,7 @@ test("files of a post that may have arrived are not taken away", async () => {
   const p = phone(), real = p.w.fetch, log = []; p.w.fetch = (u, o = {}) => { log.push((o.method || "GET") + " " + u.replace(/.*supabase\.co/, "")); return /talk_say/.test(u) ? new Promise(() => {}) : o.body instanceof Blob ? Promise.resolve({ ok: true, status: 200, text: async () => "{}" }) : real(u, o); };
   const s = p.C.talkSay({ words: "hello" }, [{ ext: "jpg", blob: new Blob(["x"]) }]).catch((e) => e); for (let i = 0; i < 6; i++) await tick(); p.later.at(-1)[0](); assert.equal((await s).maybe, true); assert.ok(!log.some((l) => l.startsWith("DELETE")));
 });
+test("a driver and a student on one phone: nothing of a ride or a driver stays for the next person", () => {
+  const p = phone(); for (const k of ["ride", "ride-d", "places", "name", "tag", "role", "phone"]) p.store.setItem("tuktuk-" + k, '"x"'); p.store.setItem(K + "my-exams", "[]");
+  p.C.forget(); assert.deepEqual(Object.keys(p.store).filter((k) => k.startsWith("tuktuk-")), []); assert.equal(p.store.getItem(K + "my-exams"), "[]");
+});

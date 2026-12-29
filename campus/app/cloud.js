@@ -50,7 +50,9 @@
   const keep = (v) => { C.session = { access: v.access_token, refresh: v.refresh_token, until: Date.now() + (v.expires_in || 3600) * 1000, uid: v.user.id, email: v.user.email || "" }; write(KEY, C.session); if (said && !said.who) setSaid({ ...said, who: C.uid() }); };
   // What somebody was still writing (chat.js, team.js) is theirs alone: it goes when they leave, so the next person on this phone never sees it.
   const dropDrafts = () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith("pantnagar-app:v1:draft")) localStorage.removeItem(k); } catch { /* storage is blocked: nothing was kept */ } };
-  C.forget = () => { setSaid(null); must(false); dropDrafts(); C.askAge = false; C.session = C.profile = C.left = null; write(KEY, null); write(WHO, null); };
+  // The same for the tuk-tuk page: the last ride with its start code, the places, and a driver's name and number.
+  const dropRides = () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith("tuktuk-")) localStorage.removeItem(k); } catch { /* nothing was kept */ } };
+  C.forget = () => { setSaid(null); must(false); dropDrafts(); dropRides(); C.askAge = false; C.session = C.profile = C.left = null; write(KEY, null); write(WHO, null); };
   const token = async () => {
     if (!C.session) throw new Error("signed out");
     if (C.session.until - Date.now() > 60000) return C.session.access;
