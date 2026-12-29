@@ -20,7 +20,7 @@ Part of the [Pantnagar Campus App](../README.md). A student says where to, the n
 1. The student is logged in and chooses the start (the phone's position, a place, or a point on the map), the end and 1 to 4 people.
 2. The server offers the ride to the nearest free driver for 20 seconds, then to the next. After 3 minutes without a yes it ends as `nobody`.
 3. Both see first names, the student sees the number of the tuk-tuk, its live position and the minutes.
-4. The driver says "I have arrived". The student says a 4-digit code, and only that code starts the ride.
+4. The driver says "I have arrived" with a slide (or the plain button below it). The student says a 4-digit code, and only that code starts the ride.
 5. The driver ends the ride and takes the cash. Both can give stars and report a problem. 112 is at the top of every screen.
 
 Everything is decided in the database ([database.md](database.md)). The screens only show the state they are given, so a reload or a second phone shows the same ride.

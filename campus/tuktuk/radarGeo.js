@@ -84,9 +84,9 @@
       };
     }
 
-    // The way a tuk-tuk takes between two points, as [x, z, x, z, ...] with its length; a straight line where no road joins them.
+    // The way a tuk-tuk takes between two points, as [x, z, x, z, ...] with its length; a straight line, marked as a guess, where no road joins them.
     function route(x0, z0, x1, z1) {
-      const A = nearestRoad(x0, z0, 400, true), B = nearestRoad(x1, z1, 400, true), straight = { p: [x0, z0, x1, z1], m: Math.hypot(x1 - x0, z1 - z0) };
+      const A = nearestRoad(x0, z0, 400, true), B = nearestRoad(x1, z1, 400, true), straight = { p: [x0, z0, x1, z1], m: Math.hypot(x1 - x0, z1 - z0), guess: true };
       if (!A || !B) return straight;
       if (A.k === B.k) return { p: [A.x, A.z, B.x, B.z], m: Math.abs(A.t - B.t) * len[A.k] };
       const dist = new Map(), from = new Map(), done = new Set(), heap = [], left = (v) => Math.hypot(GN[v * 2] - B.x, GN[v * 2 + 1] - B.z);

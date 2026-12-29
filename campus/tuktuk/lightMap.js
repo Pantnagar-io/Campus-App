@@ -9,7 +9,7 @@
     const LIGHT = { land: "#e9edf6", green: "#d3e8d8", water: "#b4d2f2", bld: "#cfd4e4", hostel: "#dccbf0", academic: "#ffdca0", case: "#bcc3d8", road: "#ffffff", big: "#ffd873", track: "#d6dbe9", ink: "#1c1f40", halo: "rgba(255,255,255,.9)" };
     const DARK = { land: "#0d1029", green: "#12283a", water: "#173a68", bld: "#232850", hostel: "#43306e", academic: "#574226", case: "#070919", road: "#454b7c", big: "#a27a2c", track: "#282d55", ink: "#e6e8ff", halo: "rgba(10,12,31,.92)" };
     const cam = { x: -350, z: -250, s: 0.32 }, goal = { ...cam }; // s: pixels per metre
-    let pad = [0, 0], way = null, tapFn = null, dirty = true, userMoved = false, w = 0, h = 0, dpr = 1;
+    let pad = [0, 0], way = null, dots = null, restFn = null, restT = 0, tapFn = null, dirty = true, userMoved = false, w = 0, h = 0, dpr = 1;
     const MIN = 0.03, MAX = 4;
 
     // Shapes are grouped in 400 m tiles as Path2D, so only what is on screen is drawn.
@@ -53,6 +53,7 @@
       if (s > 0.1) fill("bld", C.bld);
       fill("hostel", C.hostel); fill("academic", C.academic);
       if (way) for (const [c, px] of [[dark.matches ? "#0d1029" : "#ffffff", 11], [dark.matches ? "#8fa9ff" : "#2148c7", 6.5]]) { ctx.strokeStyle = c; ctx.lineWidth = px / s; ctx.stroke(way); }
+      if (dots) { ctx.strokeStyle = dark.matches ? "#8fa9ff" : "#2148c7"; ctx.lineWidth = 5 / s; ctx.setLineDash([0.1, 10 / s]); ctx.stroke(dots); ctx.setLineDash([]); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.font = "600 12px system-ui, -apple-system, Roboto, 'Noto Sans', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.lineWidth = 3.5; ctx.strokeStyle = C.halo; ctx.fillStyle = C.ink;
@@ -102,12 +103,14 @@
       if (moved > 6) userMoved = true;
       limit(); jump();
     });
+    const rest = (ms) => { clearTimeout(restT); restT = setTimeout(() => { if (!pts.size && restFn) restFn(); }, ms); };
     const up = (e) => {
       if (!pts.delete(e.pointerId)) return;
+      if (!pts.size && moved >= 6) rest(200);
       if (e.type === "pointerup" && moved < 6 && tapFn) tapFn(cam.x + (e.clientX - w / 2) / cam.s, cam.z + (e.clientY - h / 2) / cam.s);
     };
     canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
-    canvas.addEventListener("wheel", (e) => { e.preventDefault(); userMoved = true; zoomAt(e.clientX, e.clientY, Math.exp(-Math.sign(e.deltaY) * 0.22)); }, { passive: false });
+    canvas.addEventListener("wheel", (e) => { e.preventDefault(); userMoved = true; zoomAt(e.clientX, e.clientY, Math.exp(-Math.sign(e.deltaY) * 0.22)); rest(400); }, { passive: false });
 
     return {
       geo, kind: "light", cam,
@@ -118,12 +121,18 @@
       // Shows all these [x, z] points in the part of the map that no bar or sheet covers.
       fit(pts) {
         const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-        goal.s = Math.max(MIN, Math.min(1.1, (w - 110) / Math.max(1, x1 - x0), Math.max(60, h - pad[0] - pad[1] - 130) / Math.max(1, z1 - z0)));
+        goal.s = Math.max(MIN, Math.min(1.1, (w - 110) / Math.max(1, x1 - x0), Math.max(60, h - pad[0] - pad[1] - 180) / Math.max(1, z1 - z0)));
         goal.x = (x0 + x1) / 2; goal.z = (z0 + z1) / 2 + (pad[1] - pad[0]) / 2 / goal.s; userMoved = false;
       },
       // The point in the middle of that part: where on the ground, and how far down the screen.
       middle() { const y = (h + pad[0] - pad[1]) / 2; return { x: goal.x, z: goal.z + (y - h / 2) / goal.s, y }; },
-      setRoute(p) { way = null; if (p) { way = new Path2D(); for (let i = 0; i < p.length; i += 2) i ? way.lineTo(p[i], p[i + 1]) : way.moveTo(p[i], p[i + 1]); } dirty = true; },
+      // A way from geo.route: a line on known roads, dots where it is only a guess, and dots from the road's end to the place itself.
+      setRoute(r, goal) {
+        const line = (p) => { const l = new Path2D(); for (let i = 0; i < p.length; i += 2) i ? l.lineTo(p[i], p[i + 1]) : l.moveTo(p[i], p[i + 1]); return l; }, n = r ? r.p.length : 0;
+        way = r && !r.guess ? line(r.p) : null; dots = !r ? null : r.guess ? line(r.p) : goal && Math.hypot(goal[0] - r.p[n - 2], goal[1] - r.p[n - 1]) > 20 ? line([r.p[n - 2], r.p[n - 1], ...goal]) : null; dirty = true;
+      },
+      // Called when the person has moved the map and let go of it.
+      onRest(fn) { restFn = fn; },
       onTap(fn) { tapFn = fn; },
       userMoved: () => userMoved,
       setActive() {},
