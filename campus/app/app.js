@@ -85,7 +85,8 @@
   }
   const placeField = (p) => `<label>Where<button type="button" class="btn" data-where style="width:100%;justify-content:flex-start;margin-top:5px;min-height:52px">${esc(p ? p.name || "Chosen on the map" : "Choose on the map")}</button></label>`;
   const bindPlace = (state) => { $("[data-where]").onclick = async (e) => { const b = e.currentTarget, p = await openMap({ at: state.place }); if (p) { state.place = p; b.textContent = p.name; } }; };
-  const onForm = (fn) => { $("form").onsubmit = (e) => { e.preventDefault(); const err = $(".err"), msg = fn(Object.fromEntries(new FormData(e.target))); if (msg) { err.textContent = msg; err.scrollIntoView({ block: "center" }); } }; };
+  // `wrong` is for an answer that comes later, when the person may be on another screen: then it is said at the bottom.
+  const onForm = (fn) => { $("form").onsubmit = (e) => { e.preventDefault(); const err = $(".err"), wrong = (t) => { if (err && err.isConnected) err.textContent = t; else if (t) toast(t); }, msg = fn(Object.fromEntries(new FormData(e.target)), wrong); if (msg) { err.textContent = msg; err.scrollIntoView({ block: "center" }); } }; };
   const exportBar = (list) => (db.all(list).length ? `<div class="acts noprint"><button class="btn" data-map>Show on the map</button><button class="btn" data-csv>Excel (CSV)</button>${list === "meals" || list === "dues" ? "" : '<button class="btn" data-geo>Map file (GeoJSON)</button>'}</div>` : "");
   const bindExport = (list, name, cols, old = () => false) => {
     const all = db.all(list), m = $("[data-map]"), c = $("[data-csv]"), g = $("[data-geo]");
