@@ -45,7 +45,7 @@
   // What the server's clock does: offers move on, silent drivers go off duty, and the made-up people act.
   function tick(d) {
     const t = now(), dt = Math.min(4, (t - (d.t || t)) / 1000); d.t = t;
-    for (const x of d.drivers) { if (x.on && !x.bot && t - x.at > 120e3) x.on = false; if (x.bot) { x.on = CASE === "alone" || CASE === "refuse" || (CASE === "cancels" && ROLE() === "student") ? true : ["nobody", "new"].includes(CASE) ? false : x.on; x.at = t; } }
+    for (const x of d.drivers) { if (x.on && !x.bot && t - x.at > 120e3) x.on = false; if (x.bot) { x.on = CASE === "alone" || CASE === "refuse" || (CASE === "cancels" && ROLE() === "student") ? true : ["nobody", "new", "papers"].includes(CASE) ? false : x.on; x.at = t; } }
     for (const r of d.rides) {
       const age = t - Date.parse(r.asked_at), x = driverOf(d, r);
       if (r.state === "searching") {
@@ -76,7 +76,7 @@
   if (typeof indexedDB !== "undefined") change(() => {});
   setInterval(() => { if (!offline()) change(() => {}); subs.forEach((f) => f()); }, 1000);
   if (CASE === "lost") { let once = false; subs.add(() => { if (once || !load().rides.some((r) => r.state === "accepted")) return; once = true; setTimeout(() => TT.fake.offline(20e3), 3000); }); }
-  if (CASE && ["new", "waiting", "stopped"].includes(CASE)) change((d) => { const m = d.drivers[0]; m.state = { new: "none", waiting: "waiting", stopped: "stopped" }[CASE]; m.on = false; m.note = CASE === "stopped" ? "Please bring your papers to the office." : ""; });
+  if (CASE && ["new", "waiting", "stopped", "papers"].includes(CASE)) change((d) => { const m = d.drivers[0]; m.state = { new: "none", waiting: "waiting", stopped: "stopped", papers: "papers" }[CASE]; m.on = false; m.note = CASE === "stopped" ? "Please bring your papers to the office." : ""; });
 
   const cancel = (by) => (id, why) => say((d) => { end(get(d, id, "searching", "accepted", "arrived"), "cancelled", by, why); });
   const old = (d) => { if (CASE === "adult" && !d.adult) throw fail("adult", "Say first that you are 18 or older."); }, shut = (d) => CASE === "closed" || !d.open;
@@ -93,7 +93,8 @@
     me: () => say((d) => { const { state, name, tag, note } = d.drivers[0]; return state === "none" ? { state, name: "", tag: "", note } : { state, name, tag, note }; }),
     allowed: () => say((d) => !shut(d)), open: () => say((d) => d.open), setOpen: (on) => say((d) => { d.open = !!on; return d.open; }), adult: () => say((d) => { d.adult = true; return true; }),
     testers: () => say((d) => d.testers), setTester: (id, on) => say((d) => { d.testers = d.testers.filter((x) => x.id !== id); const x = d.drivers.find((o) => o.id === id); if (on) d.testers.push({ id, name: x ? x.name : "Kavya Joshi", at: iso() }); }),
-    apply: ({ name, tag }) => say((d) => { old(d); Object.assign(d.drivers[0], { name, tag, state: "waiting", note: "", asked_at: iso() }); }),
+    apply: async ({ name, tag, papers = {} }) => { const l = {}; for (const k of ["licence", "registration", "insurance"]) { if (!papers[k]) throw fail("papers", "All three papers are needed."); l[k] = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(papers[k]); }); } return say((d) => { old(d); Object.assign(d.drivers[0], { name, tag, state: "waiting", note: "", asked_at: iso(), papers: l }); }); },
+    paper: async (url) => (await fetch(url)).blob(), remind: () => say((d) => { const n = d.drivers.filter((x) => x.state === "papers").length; return { missing: n, told: n }; }),
     duty: (on, phone) => say((d) => { const m = d.drivers[0]; if (m.state !== "ok") throw fail("not_driver", "You are not approved. / अभी मंज़ूरी नहीं।"); Object.assign(m, { on, phone: on ? phone : null, at: now(), since: now() }); }),
     here: (p) => say((d) => { Object.assign(d.drivers[0], { lat: p.lat, lng: p.lng, heading: p.heading || 0, out: false, at: now() }); }),
     away: () => say((d) => { Object.assign(d.drivers[0], { out: true, at: now() }); }),
