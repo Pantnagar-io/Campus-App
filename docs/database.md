@@ -17,12 +17,23 @@ The secret (`service_role`) key must never be in this repository. The build stop
 | Messages | `messages` (about an offer), `direct` (between two people), `reacts`, `room_marks` (seen and muted) |
 | Discussions | `talk`, `talk_likes`, `talk_reports` |
 | Market | `offers`, `bids`, `reports`, `shops`, `shop_taps` |
+| Tuk-tuk rides | `private.ride_drivers` (who may drive, and the newest position while on duty), `private.rides`, `private.ride_offers`, `private.ride_reports` |
 | Study | `study_papers`, `study_reports`, `class_papers`, `guide_reviews` |
 | Running the app | `team`, `team_invites`, `team_log`, `team_mail`, `notices`, `surveys`, `survey_answers`, `feedback`, `push_subs` |
 
 Files are in five buckets. `cards`, `chat` and `study` are private. Files in `offers` and `talk` open for anyone who has their address. **Deleting an account empties all five first** (`C.BOXES` in `cloud.js`), because afterwards nobody may delete those files. Add a new bucket there too.
 
 What this means for a person, in plain words: the [privacy policy](https://pantnagar-io.github.io/Campus-App/privacy.html). **Change it in the same commit** when you store something new.
+
+## Tuk-tuk rides
+
+[`20261230_tuktuk_rides.sql`](../supabase/migrations/20261230_tuktuk_rides.sql) decides everything about a ride; [`campus/tuktuk/rides.js`](../campus/tuktuk/rides.js) only asks. Tests: `node --test tools/rides.test.mjs` and `tools/db/rides.test.mjs`.
+
+- **One lock.** Every function that changes a ride first takes `private.ride_lock()`, one lock for all rides. Unique indexes forbid a second open ride for a student or a driver as well. A new function that writes must take the lock too.
+- **No scheduler needed.** An offer that ran out moves on when anybody asks for the state (`private.ride_move()`). Where `pg_cron` can be switched on, the database also does it every minute; the file does that by itself.
+- **What is deleted.** A position when duty ends or after 2 minutes of silence, duty after 15 minutes of silence, the exact points of a ride after 24 hours, the ride after 90 days unless a report about it is open. Without `pg_cron` this happens when somebody opens the app or the tuk-tuk page; until then an old position is stored but shown to nobody.
+- **Asking, not listening.** The page asks every 3 to 8 seconds, only while it is on the screen, and does not use Supabase Realtime. The server needs a driver's position anyway to choose the nearest, somebody has to ask so that late offers move on, every answer is checked anew, and it can be tested here. With 20 drivers on duty for 6 hours and 100 rides of 15 minutes a day that is about 80,000 small requests a day (54,000 on duty, 26,000 for rides) and no Realtime message. Requests are not counted on the free plan, but their size is: at about 1.2 KB each some 3 GB a month, of 5 GB. The numbers to change are in `PACE` in `rides.js`.
+- **Alerts** go out for an offer, for "accepted", "arrived" and a cancelled ride. They carry their own lifetime: deploy `supabase/functions/push` again before the first ride.
 
 ## Changing it
 
