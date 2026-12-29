@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildApp } from "./app_site.mjs";
+import { withVisits } from "./map_visits.mjs";
 import { buildTukTuk } from "./tuktuk_site.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const site = path.join(root, "site");
@@ -21,7 +22,7 @@ const FRONT = "https://pantnagar-io.github.io/Campus-App/", DOOR = `<meta proper
 `;
 const campus = fs.readFileSync(path.join(root, "GBPUAT-Campus-3D.html"), "utf8");
 if (!campus.includes("<head>\n  <meta charset=\"utf-8\">\n")) throw new Error("The 3D page's head is not as expected");
-fs.writeFileSync(path.join(site, "index.html"), campus.replace("<head>\n  <meta charset=\"utf-8\">\n", (h) => h + "  " + DOOR));
+fs.writeFileSync(path.join(site, "index.html"), withVisits(campus.replace("<head>\n  <meta charset=\"utf-8\">\n", (h) => h + "  " + DOOR)));
 fs.copyFileSync(path.join(root, "GBPUAT-Pantnagar-Digital-Twin.html"), path.join(site, "area", "index.html"));
 fs.writeFileSync(path.join(site, ".nojekyll"), "");
 // the next-generation viewer (apps/web) goes under /next/ when it has been built (npm run build)
