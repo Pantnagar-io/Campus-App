@@ -119,7 +119,7 @@
       const ask = () => {
         if (busy) return busy;
         unwait(timer);
-        busy = (async () => { try { const p = pace(state); return take(await rpc(...name(), p && p <= PACE.duty ? 6000 : 10000)); } catch (e) {
+        busy = (async () => { try { const p = pace(state), [what, args] = name(); return take(await rpc(what, args, p && p <= PACE.duty ? 6000 : 10000)); } catch (e) {
           bad = Math.min(bad + 1, 6); live = false; const cur = read();
           if (e.code === "login" || !cur || (uid && cur.uid !== uid)) { clear(); uid = ""; state = pick({}); bad = 6; }   // nobody is logged in: nothing of the last person stays on the screen
           tell(); throw e;

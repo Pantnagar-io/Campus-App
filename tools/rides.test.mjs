@@ -55,7 +55,7 @@ test("the internet goes and comes back", async () => {
   const q = phone({ server: offline }); q.rides.watch(q.hear); await q.settle(); assert.deepEqual(q.says, [[null, { live: false, known: false }]], "opened without internet");
 });
 test("in a ride a question that hangs is given up after six seconds, and the next one brings the ride back", async () => {
-  const p = phone(); p.state = { ride: ride("riding") }; p.rides.watch(p.hear); await p.settle(); const good = p.answer; p.answer = () => new Promise(() => {}); await p.pass(15); assert.equal(p.says.at(-1)[1].live, false); p.answer = good; await p.pass(11); assert.equal(p.says.at(-1)[1].live, true);
+  const p = phone(); p.state = { ride: ride("riding") }; p.rides.watch(p.hear); await p.settle(); const good = p.answer; p.answer = () => new Promise(() => {}); await p.pass(15); assert.equal(p.says.at(-1)[1].live, false); p.answer = good; await p.pass(11); assert.equal(p.says.at(-1)[1].live, true); assert.ok(p.calls.every((c) => JSON.stringify(c.args) === "{}"));
 });
 test("a server that never answers counts as no internet after ten seconds", async () => {
   const p = phone({ server: () => new Promise(() => {}) }); let e; p.rides.quote({ from: {}, to: {} }).catch((x) => { e = x; }); await p.pass(25); assert.equal(e.code, "offline"); assert.match(e.say, /No internet/); assert.match(e.hi, /इंटरनेट/);
