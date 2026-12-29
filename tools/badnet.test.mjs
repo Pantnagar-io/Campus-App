@@ -23,9 +23,9 @@ const phone = ({ session = true, files = [], dom = {} } = {}) => {
     if (/profiles/.test(url)) return say([{ id: UID, ...JSON.parse(o.body) }]);
     return say(null);
   };
-  const w = { location: { protocol: "https:", href: "https://example.org/app/", search: "", hash: "" }, history: { replaceState() {} }, localStorage: store, fetch, Blob, URL, URLSearchParams, TextEncoder, btoa, atob, crypto: globalThis.crypto, navigator: { onLine: true }, console, setTimeout: (f, ms) => later.push([f, ms]), clearTimeout() {}, setInterval() {}, clearInterval() {}, addEventListener() {}, ...dom };
+  const w = { location: { protocol: "https:", href: "https://example.org/app/", search: "", hash: "" }, history: { replaceState() {} }, localStorage: store, fetch, Blob, URL, URLSearchParams, AbortController, TextEncoder, btoa, atob, crypto: globalThis.crypto, navigator: { onLine: true }, console, setTimeout: (f, ms) => later.push([f, ms]), clearTimeout() {}, setInterval() {}, clearInterval() {}, addEventListener() {}, ...dom };
   w.window = w; vm.createContext(w); for (const f of ["logic.js", "who.js", "entry.js", "cloud.js", ...files]) vm.runInContext(text(f), w);
-  return { A: w.CampusApp, C: w.CampusApp.cloud, store, net, later };
+  return { A: w.CampusApp, C: w.CampusApp.cloud, store, net, later, w };
 };
 const asha = { name: "Asha Rani", email: "9876543210", password: "482913", who: { role: "student", degree: "B.Tech", department: "Civil Engineering", college: "College of Technology", year: "2nd year", seen_as: "private" } };
 
@@ -89,4 +89,22 @@ test("a fault at the server shows the saved app, and a good answer still wins", 
   assert.deepEqual(await ask({ net: () => new Response("new app"), saved: "saved app" }), [200, "new app", 1], "an update shows at once and is kept");
   assert.deepEqual(await ask({ net: none, saved: "saved app" }), [200, "saved app", 0]); assert.deepEqual(await ask({ net: bad(503) }), [503, "fault", 0], "nothing saved: the fault is shown as it is"); await assert.rejects(ask({ net: none }));
   assert.equal(await ask({ net: bad(503), saved: "x", url: "https://x.org/tuktuk/" }), "left alone", "never an old tuk-tuk map");
+});
+
+test("internet that hangs: a question ends after twenty seconds, a photo gets the time it needs", async () => {
+  const p = phone({ files: ["market.js"] }), real = p.w.fetch; let cut = 0; const hang = (re) => { p.w.fetch = (u, o = {}) => (re.test(u) ? new Promise((_, no) => { if (o.signal) o.signal.addEventListener("abort", () => { cut++; no(new Error("aborted")); }); }) : real(u, o)); };
+  await p.C.offers({}).catch(() => {}); p.later.length = 0; hang(/offers/); const e = p.C.offers({}).catch((x) => x); await tick(); assert.equal(p.later.at(-1)[1], 20000); p.later.at(-1)[0](); const x = await e; assert.equal(x.offline, true); assert.ok(!x.maybe, "only reading"); assert.equal(cut, 1, "the hanging one is given up"); assert.match(p.C.say(x), /^No internet/);
+  hang(/storage/); p.C.putOffer({ kind: "product", title: "Cycle" }, null, new Blob([new Uint8Array(400000)])).catch(() => {}); await tick(); assert.equal(p.later.at(-1)[1], 70000);
+});
+test("a new offer that got no answer is looked for and never put into the market twice", async () => {
+  const start = (rows) => { const p = phone({ files: ["market.js"] }), log = []; let mode = "hang"; p.w.fetch = async (u, o = {}) => { if (u.endsWith("config.json")) return { ok: true, json: async () => ({ supabaseUrl: "https://example.supabase.co", supabaseAnonKey: "k" }) }; const m = o.method || "GET"; log.push(m); if (m === "POST" && mode === "hang") return new Promise(() => {}); const v = m === "POST" ? [{ id: "new", title: "Cycle", kind: "product", owner: UID }] : rows.list; if (v === "down") throw new TypeError("Failed to fetch"); return { ok: true, status: 200, text: async () => JSON.stringify(v) }; }; return { p, log, ok: () => { mode = "ok"; } }; };
+  const put = (p) => p.C.putOffer({ kind: "product", title: "Cycle" }, null, null), late = async (p) => { await tick(); p.later.at(-1)[0](); }, row = [{ id: "there", title: "Cycle", kind: "product", owner: UID }];
+  const a = start({ list: row }), r = put(a.p); await late(a.p); assert.equal((await r).id, "there", "it had arrived"); assert.deepEqual(a.log, ["POST", "GET"]);
+  const rows = { list: "down" }, b = start(rows), s = put(b.p).catch((e) => e); await late(b.p); const e = await s; assert.equal(e.maybe, true); assert.match(b.p.C.say(e), /may have arrived/);
+  rows.list = row; b.ok(); assert.equal((await put(b.p)).id, "there"); assert.equal(b.log.filter((m) => m === "POST").length, 1, "the second tap finds it");
+  const c = start({ list: [] }), t = put(c.p).catch((x) => x); await late(c.p); assert.equal((await t).maybe, true); c.ok(); assert.equal((await put(c.p)).id, "new", "it had not arrived, so the second tap puts it there");
+});
+test("files of a post that may have arrived are not taken away", async () => {
+  const p = phone(), real = p.w.fetch, log = []; p.w.fetch = (u, o = {}) => { log.push((o.method || "GET") + " " + u.replace(/.*supabase\.co/, "")); return /talk_say/.test(u) ? new Promise(() => {}) : o.body instanceof Blob ? Promise.resolve({ ok: true, status: 200, text: async () => "{}" }) : real(u, o); };
+  const s = p.C.talkSay({ words: "hello" }, [{ ext: "jpg", blob: new Blob(["x"]) }]).catch((e) => e); for (let i = 0; i < 6; i++) await tick(); p.later.at(-1)[0](); assert.equal((await s).maybe, true); assert.ok(!log.some((l) => l.startsWith("DELETE")));
 });

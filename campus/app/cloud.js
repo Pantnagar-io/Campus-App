@@ -19,12 +19,22 @@
   const secretOf = () => { const v = read(VER); return v && v.s && Date.now() - v.at < 9e5 ? v.s : ""; };
   C.uid = () => (C.session ? C.session.uid : "");
 
-  const config = async () => { if (!cfg) { let v; try { v = await (await fetch("../tuktuk/config.json", { cache: "no-cache" })).json(); } catch { throw Object.assign(new Error("offline"), { offline: true }); } if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(v.supabaseUrl) && !/^http:\/\/localhost/.test(v.supabaseUrl)) throw new Error("setup"); cfg = v; } return cfg; };
-  const plain = async (path, { method = "GET", body, headers = {}, token } = {}) => {
-    const c = await config(), raw = body instanceof Blob;
-    let r;
-    try { r = await fetch(c.supabaseUrl + path, { method, headers: { apikey: c.supabaseAnonKey, Authorization: "Bearer " + (token || c.supabaseAnonKey), ...(body && !raw ? { "Content-Type": "application/json" } : {}), ...headers }, body: raw ? body : body ? JSON.stringify(body) : undefined }); } catch { throw Object.assign(new Error("offline"), { offline: true }); }
-    const text = await r.text(); let v = null; try { v = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
+  // Internet that hangs gives no error by itself, and a button would say "Saving…" for ever. So every question has an end: 20 seconds, and for a
+  // file as long as it needs on a slow line (10 kB a second). `late` marks the end of the patience.
+  const within = async (ms, go) => {
+    const stop = window.AbortController ? new window.AbortController() : null; let t;
+    const late = new Promise((_, no) => { t = setTimeout(() => { no(Object.assign(new Error("late"), { late: true })); if (stop) stop.abort(); }, ms); });
+    try { return await Promise.race([go(stop ? { signal: stop.signal } : {}), late]); } finally { clearTimeout(t); }
+  };
+  const patience = (body) => (body instanceof Blob ? Math.min(9e5, 3e4 + body.size / 10) : 2e4);
+  const config = async () => { if (!cfg) { let v; try { v = await within(2e4, async (o) => (await fetch("../tuktuk/config.json", { cache: "no-cache", ...o })).json()); } catch { throw Object.assign(new Error("offline"), { offline: true }); } if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(v.supabaseUrl) && !/^http:\/\/localhost/.test(v.supabaseUrl)) throw new Error("setup"); cfg = v; } return cfg; };
+  // `makes`: this adds something new, and a second try would add it twice. When no answer comes to such a question, the error says `maybe`:
+  // it may have arrived. Then nothing is sent again by itself, and files that belong to it are not taken away.
+  const plain = async (path, { method = "GET", body, headers = {}, token, makes = false } = {}) => {
+    const c = await config(), raw = body instanceof Blob, from = Date.now();
+    let r, text;
+    try { [r, text] = await within(patience(body), async (o) => { const x = await fetch(c.supabaseUrl + path, { method, headers: { apikey: c.supabaseAnonKey, Authorization: "Bearer " + (token || c.supabaseAnonKey), ...(body && !raw ? { "Content-Type": "application/json" } : {}), ...headers }, body: raw ? body : body ? JSON.stringify(body) : undefined, ...o }); return [x, await x.text()]; }); } catch (e) { throw Object.assign(new Error("offline"), { offline: true, ...(makes && ((e && e.late) || Date.now() - from > 3000) ? { maybe: true } : {}) }); }
+    let v = null; try { v = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
     if (!r.ok) throw Object.assign(new Error((v && (v.message || v.msg || v.error_description || v.error)) || "HTTP " + r.status), { status: r.status, code: v && (v.code || v.error_code) });
     return v;
   };
@@ -146,10 +156,16 @@
     const r = await call("/rest/v1/offers?" + p); return { list: r.map(offer), more: r.length === PAGE };
   };
   C.offer = async (id) => { const r = await call(`/rest/v1/offers?select=*&id=eq.${id}`); return r[0] ? offer(r[0]) : null; };
+  let unsure = null;
   C.putOffer = async (v, old, blob) => {
     const body = { kind: v.kind, title: A.text(v.title, 80), note: A.text(v.note, 400), place: A.text(v.place, 60), price: v.price === "" || v.price == null ? null : A.num(v.price, 0, 1e6), unit: v.unit in A.UNITS ? v.unit : "all", photo: old ? old.path : "", ...(v.kind === "want" ? { need_by: v.need_by || null } : {}) };
     if (blob) { body.photo = `${C.uid()}/${Date.now().toString(36)}-${b64(crypto.getRandomValues(new Uint8Array(6))).toLowerCase().replace(/[^0-9a-z]/g, "0")}.jpg`; await call("/storage/v1/object/offers/" + body.photo, { method: "POST", body: blob, headers: { "Content-Type": "image/jpeg", "Cache-Control": "max-age=31536000" } }); }
-    const r = await call("/rest/v1/offers" + (old ? "?id=eq." + old.id : ""), { method: old ? "PATCH" : "POST", headers: { Prefer: "return=representation" }, body });
+    // A new one that got no answer may be in the market already. So it is looked for, now and before the next try, and never put there twice.
+    const there = async () => ((await call("/rest/v1/offers?" + new URLSearchParams({ select: "*", owner: "eq." + C.uid(), kind: "eq." + body.kind, title: "eq." + body.title, created_at: "gte." + new Date(unsure.at - 6e4).toISOString(), order: "created_at.desc", limit: 1 }))) || [])[0];
+    const mark = body.kind + "|" + body.title; let r = null;
+    if (!old && unsure && unsure.mark === mark && Date.now() - unsure.at < 36e5) { const x = await there(); if (x) r = [x]; }
+    if (!r) try { const at = Date.now(); try { r = await call("/rest/v1/offers" + (old ? "?id=eq." + old.id : ""), { method: old ? "PATCH" : "POST", headers: { Prefer: "return=representation" }, body, makes: !old }); } catch (e) { if (e.maybe && !(unsure && unsure.mark === mark)) unsure = { mark, at }; throw e; } } catch (e) { if (!e.maybe) throw e; let x; try { x = await there(); } catch { throw e; } if (!x) throw e; r = [x]; }
+    if (!old) unsure = null;
     if (blob && old && old.path) await call("/storage/v1/object/offers/" + old.path, { method: "DELETE" }).catch(() => {});
     if (!r || !r[0]) throw new Error("not saved"); return offer(r[0]);
   };
@@ -185,14 +201,14 @@
   C.deptPeople = (dept) => call("/rest/v1/rpc/department_people", { method: "POST", body: { dept } });
   C.offersBy = async (id) => (await call(`/rest/v1/offers?select=*&owner=eq.${id}&kind=neq.want&open=is.true&order=created_at.desc&limit=20`)).map(offer);
   C.count = () => call("/rest/v1/rpc/people_count", { method: "POST", body: {} });
-  C.feedback = (mood, body) => call("/rest/v1/feedback", { method: "POST", body: { mood, body: A.text(body, 600) } });
+  C.feedback = (mood, body) => call("/rest/v1/feedback", { method: "POST", body: { mood, body: A.text(body, 600) }, makes: true });
   C.usage = () => call("/rest/v1/rpc/usage_numbers", { method: "POST", body: {} });
   C.dashboard = () => call("/rest/v1/rpc/dashboard", { method: "POST", body: {} });
   C.crashes = () => rpcs("crash_list");   // sent by crash.js, which needs nothing from this file
-  const rpcs = (name, body = {}) => call("/rest/v1/rpc/" + name, { method: "POST", body });
+  const rpcs = (name, body = {}, makes = false) => call("/rest/v1/rpc/" + name, { method: "POST", body, makes });
   C.findPeople = (q) => rpcs("find_people", { q });
   C.madeGroups = () => rpcs("made_groups");
-  C.startGroup = (title, why, about, closed = false) => rpcs("start_group", { title: A.text(title, 60), why, about_it: A.text(about, 240), closed });
+  C.startGroup = (title, why, about, closed = false) => rpcs("start_group", { title: A.text(title, 60), why, about_it: A.text(about, 240), closed }, true);
   C.openGroups = async () => ((await rpcs("open_groups")) || []).filter(A.keepGroup); C.groupAsks = () => rpcs("group_asks"); C.groupLet = (s, who, yes) => rpcs("group_let", { s, who, yes }); C.faces = (who) => rpcs("faces", { who }); C.mailNames = (who) => rpcs("mail_names", { who });
   C.joinGroup = (s) => rpcs("join_group", { s });
   C.leaveGroup = (s) => rpcs("leave_group", { s });
@@ -208,7 +224,7 @@
   C.talkSay = async (p, files = [], reply_to = null, tell = () => {}) => {
     const up = [];
     try { for (const [i, f] of files.entries()) { tell(i + 1, files.length); const path = `${C.uid()}/${Date.now().toString(36)}${b64(crypto.getRandomValues(new Uint8Array(9))).toLowerCase().replace(/[^0-9a-z]/g, "")}.${f.ext}`; await call("/storage/v1/object/talk/" + path, { method: "POST", body: f.blob, headers: { "Content-Type": f.ext === "jpg" ? "image/jpeg" : "video/" + f.ext, "Cache-Control": "max-age=31536000" } }); up.push(path); }
-      return await rpcs("talk_say", { words: p.words, pics: up, url: p.url, place: p.place, year: p.year, reply_to }); } catch (e) { await unfile(up); throw e; }
+      return await rpcs("talk_say", { words: p.words, pics: up, url: p.url, place: p.place, year: p.year, reply_to }, true); } catch (e) { if (!e.maybe) await unfile(up); throw e; }
   };
   C.talkLike = (post) => rpcs("talk_like", { post }); C.talkReport = (post) => rpcs("talk_report", { post }); C.talkOk = (post) => rpcs("talk_ok", { post });
   C.talkDrop = async (post) => { await unfile(await rpcs("talk_drop", { post })); };
@@ -216,7 +232,7 @@
   C.held = () => rpcs("held_list"); C.decide = async (kind, id, what) => { await unfile(await rpcs("held_decide", { kind, id, what })); };
   C.words = () => rpcs("held_words").then((l) => l.map((x) => (typeof x === "string" ? x : x.held_words))); C.word = (w, on_list) => rpcs("held_word", { w, on_list });
   // Messages between two people, papers of a class, and proofreading of the study guides.
-  C.dmSend = (other, words) => rpcs("dm_send", { other, words: A.text(words, 1000) }); C.dmBlock = (other, yes) => rpcs("dm_block", { other, yes });
+  C.dmSend = (other, words) => rpcs("dm_send", { other, words: A.text(words, 1000) }, true); C.dmBlock = (other, yes) => rpcs("dm_block", { other, yes });
   C.papers = (k) => call(`/rest/v1/class_papers?select=year,code,person&class=eq.${k}&limit=500`);
   C.addPaper = async (k, year, code) => { try { await call("/rest/v1/class_papers", { method: "POST", body: { class: k, year, code } }); } catch (e) { if (e.code !== "23505") throw e; } };
   C.dropPaper = (k, year, code) => call(`/rest/v1/class_papers?class=eq.${k}&year=eq.${year}&code=eq.${code}`, { method: "DELETE" });
@@ -224,7 +240,7 @@
   C.mySurveys = () => rpcs("my_surveys");
   C.answer = async (survey, answers) => { try { await call("/rest/v1/survey_answers", { method: "POST", body: { survey, answers } }); } catch (e) { if (e.code !== "23505") throw e; } };
   C.surveys = () => call("/rest/v1/surveys?select=id,title,questions,audience,open,created_at&order=created_at.desc&limit=50");
-  C.putSurvey = async (v) => (await call("/rest/v1/surveys?select=id", { method: "POST", headers: { Prefer: "return=representation" }, body: v }))[0];
+  C.putSurvey = async (v) => (await call("/rest/v1/surveys?select=id", { method: "POST", headers: { Prefer: "return=representation" }, body: v, makes: true }))[0];
   C.openSurvey = (id, open) => call("/rest/v1/surveys?id=eq." + id, { method: "PATCH", body: { open } });
   // Course outlines and old papers that students give. The files are private: they are opened with the person's own login.
   C.studyHave = () => rpcs("study_have");
@@ -232,7 +248,7 @@
   C.studyGive = async (v, files, tell = () => {}) => {
     const up = [];
     try { for (const [i, f] of files.entries()) { tell(i + 1, files.length); const path = `${C.uid()}/${Date.now().toString(36)}${b64(crypto.getRandomValues(new Uint8Array(9))).toLowerCase().replace(/[^0-9a-z]/g, "")}.${f.ext}`; await call("/storage/v1/object/study/" + path, { method: "POST", body: f.blob, headers: { "Content-Type": f.ext === "pdf" ? "application/pdf" : "image/jpeg" } }); up.push(path); }
-      await call("/rest/v1/study_papers", { method: "POST", body: { code: v.code, kind: v.kind, exam: v.exam || "", year: v.year || null, body: v.body || "", files: up } }); } catch (e) { if (up.length) await call("/storage/v1/object/study", { method: "DELETE", body: { prefixes: up } }).catch(() => {}); throw e; }
+      await call("/rest/v1/study_papers", { method: "POST", body: { code: v.code, kind: v.kind, exam: v.exam || "", year: v.year || null, body: v.body || "", files: up }, makes: true }); } catch (e) { if (up.length && !e.maybe) await call("/storage/v1/object/study", { method: "DELETE", body: { prefixes: up } }).catch(() => {}); throw e; }
   };
   C.studyDrop = async (x) => { if (x.files.length) await call("/storage/v1/object/study", { method: "DELETE", body: { prefixes: x.files } }).catch(() => {}); await call("/rest/v1/study_papers?id=eq." + x.id, { method: "DELETE" }); };
   C.studyReport = async (id) => { try { await call("/rest/v1/study_reports", { method: "POST", body: { paper: id } }); } catch (e) { if (e.code !== "23505") throw e; } };
@@ -241,7 +257,7 @@
   C.shopTap = (n, shop, how, items) => rpcs("shop_tap", { n, shop, how, items }); C.shopBought = (shop, amount) => rpcs("shop_bought", { shop, amount }); C.shopNumbers = (days) => rpcs("shop_numbers", { days }); C.shopDays = (shop, days) => rpcs("shop_days", { shop, days }); C.shopWanted = (shop, days) => rpcs("shop_wanted", { shop, days });
   C.shopPic = (p) => (cfg && /^[0-9a-f-]{36}\/[0-9a-z-]+\.jpg$/.test(p || "") ? `${cfg.supabaseUrl}/storage/v1/object/public/offers/${p}` : "");
   C.small = async (file) => { const im = await createImageBitmap(file, { imageOrientation: "from-image" }), k = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); for (const q of [0.82, 0.68, 0.5, 0.35]) { const b = await new Promise((r) => c.toBlob(r, "image/jpeg", q)); if (b && b.size < 390000) return b; } throw new Error("too big"); };
-  C.shopSave = async (id, v, blob) => { let up = ""; if (blob) { up = `${C.uid()}/shop-${Date.now().toString(36)}.jpg`; await call("/storage/v1/object/offers/" + up, { method: "POST", body: blob, headers: { "Content-Type": "image/jpeg", "Cache-Control": "max-age=31536000" } }); } try { const r = await rpcs("shop_save", { shop: id, v: { ...v, photo: up || v.photo } }); if (up && v.photo) call("/storage/v1/object/offers/" + v.photo, { method: "DELETE" }).catch(() => {}); return r; } catch (e) { if (up) call("/storage/v1/object/offers/" + up, { method: "DELETE" }).catch(() => {}); throw e; } };
+  C.shopSave = async (id, v, blob) => { let up = ""; if (blob) { up = `${C.uid()}/shop-${Date.now().toString(36)}.jpg`; await call("/storage/v1/object/offers/" + up, { method: "POST", body: blob, headers: { "Content-Type": "image/jpeg", "Cache-Control": "max-age=31536000" } }); } try { const r = await rpcs("shop_save", { shop: id, v: { ...v, photo: up || v.photo } }, true); if (up && v.photo) call("/storage/v1/object/offers/" + v.photo, { method: "DELETE" }).catch(() => {}); return r; } catch (e) { if (up && !e.maybe) call("/storage/v1/object/offers/" + up, { method: "DELETE" }).catch(() => {}); throw e; } };
   C.shopDrop = async (id) => { const p = await rpcs("shop_drop", { shop: id }); if (p) await call("/storage/v1/object/offers/" + p, { method: "DELETE" }).catch(() => {}); };
   // The student ID card: a private photo, opened only by its owner and the people who run the app, deleted after the check.
   C.idByPhone = async () => { try { return !!(await rpcs("id_by_phone")); } catch (e) { if (e.status === 404) return false; throw e; } };
@@ -266,7 +282,7 @@
   C.keeperSet = async (s, who, yes) => { const card = await rpcs("keeper_set", { s, who, yes }); if (card) await call("/storage/v1/object/cards", { method: "DELETE", body: { prefixes: [card] } }).catch(() => {}); };
   C.cardFile = (path) => C.privateFile("cards", path);
   C.studyFile = (path) => C.privateFile("study", path);
-  C.privateFile = async (box, path) => { const c = await config(), t = await token(); let r; try { r = await fetch(`${c.supabaseUrl}/storage/v1/object/authenticated/${box}/${path}`, { headers: { apikey: c.supabaseAnonKey, Authorization: "Bearer " + t } }); } catch { throw Object.assign(new Error("offline"), { offline: true }); } if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); };
+  C.privateFile = async (box, path) => { const c = await config(), t = await token(); let r, b; try { [r, b] = await within(3e5, async (o) => { const x = await fetch(`${c.supabaseUrl}/storage/v1/object/authenticated/${box}/${path}`, { headers: { apikey: c.supabaseAnonKey, Authorization: "Bearer " + t }, ...o }); return [x, await x.blob()]; }); } catch { throw Object.assign(new Error("offline"), { offline: true }); } if (!r.ok) throw new Error("HTTP " + r.status); return b; };
   C.dropSurvey = (id) => call("/rest/v1/surveys?id=eq." + id, { method: "DELETE" });
   C.audience = (a) => rpcs("audience_size", { a });
   C.results = (s) => rpcs("survey_results", { s });
@@ -293,9 +309,9 @@
     keep: async () => { if (C.push.state() !== "on") return; const sub = await (await phone()).getSubscription(); if (!sub || sub.endpoint !== read(PUSH).e) await start(); },
   };
   C.news = () => call("/rest/v1/notices?select=id,title,body,created_at&order=created_at.desc&limit=30");
-  C.putNews = (title, body) => call("/rest/v1/notices", { method: "POST", body: { title: A.text(title, 60), body: A.text(body, 240) } });
+  C.putNews = (title, body) => call("/rest/v1/notices", { method: "POST", body: { title: A.text(title, 60), body: A.text(body, 240) }, makes: true });
   C.dropNews = (id) => call("/rest/v1/notices?id=eq." + id, { method: "DELETE" });
 
   // What went wrong, in words a person can act on.
-  C.say = (e) => { const m = String(e && e.message), k = e && e.code; if (k === "user_already_exists" || k === "email_exists" || /already registered/.test(m)) return "You are already registered. Log in instead."; if (k === "invalid_credentials" || /invalid login/i.test(m)) return "Wrong phone, email or PIN."; if (k === "weak_password") return "Choose a longer password."; if (k === "email_address_invalid") return "That email does not look right."; if (e && e.status === 429) return "Too many tries. Wait a few minutes."; return e && e.offline ? "No internet. Try again when you are connected." : /phone number in paper/.test(m) ? "There is a phone number in the text. Take it out." : /exam not over/.test(m) ? "This exam is not over yet. Give the paper after the last exam." : /too many study/.test(m) ? "You have given 20 today. Thank you. Come back tomorrow." : /phone number/.test(m) ? "Take the phone number out. People can message you here." : /too many notices/.test(m) ? "Only 3 notices a day, so people do not switch them off." : /cannot write to this/.test(m) ? "You cannot write to this person." : /too many papers/.test(m) ? "You have added 20 exams. That is the limit." : /unfit words/.test(m) ? "Some of these words are not allowed here. Please change them." : /id first/.test(m) ? "Add your student ID first." : /card missing/.test(m) ? "Add a photo of your ID card." : /students only/.test(m) ? "Hostel groups are for students. Check who you are under My account." : /too many asks/.test(m) ? "You are waiting for 10 groups. Let some answer first." : /too many groups/.test(m) ? "You have started 5 groups today. Try again tomorrow." : /too many surveys/.test(m) ? "Only 5 surveys a day." : /too many offers/.test(m) ? "You have posted 15 offers today. Try again tomorrow." : /too many bids/.test(m) ? "You have sent 30 offers today. Try again tomorrow." : /want is closed/.test(m) ? "This is closed now." : /bid is gone/.test(m) ? "This offer was taken back." : /too many messages/.test(m) ? "Too many messages in one hour. Wait a little." : /offer is gone/.test(m) ? "This offer is no longer there." : /row-level security/.test(m) ? "You cannot post right now. Check your account." : m === "signed out" ? "Sign in again." : "That did not work. Try again."; };
+  C.say = (e) => { const m = String(e && e.message), k = e && e.code; if (k === "user_already_exists" || k === "email_exists" || /already registered/.test(m)) return "You are already registered. Log in instead."; if (k === "invalid_credentials" || /invalid login/i.test(m)) return "Wrong phone, email or PIN."; if (k === "weak_password") return "Choose a longer password."; if (k === "email_address_invalid") return "That email does not look right."; if (e && e.status === 429) return "Too many tries. Wait a few minutes."; return e && e.maybe ? "The internet is stuck. This may have arrived already: look before you send it again." : e && e.offline ? "No internet. Try again when you are connected." : /phone number in paper/.test(m) ? "There is a phone number in the text. Take it out." : /exam not over/.test(m) ? "This exam is not over yet. Give the paper after the last exam." : /too many study/.test(m) ? "You have given 20 today. Thank you. Come back tomorrow." : /phone number/.test(m) ? "Take the phone number out. People can message you here." : /too many notices/.test(m) ? "Only 3 notices a day, so people do not switch them off." : /cannot write to this/.test(m) ? "You cannot write to this person." : /too many papers/.test(m) ? "You have added 20 exams. That is the limit." : /unfit words/.test(m) ? "Some of these words are not allowed here. Please change them." : /id first/.test(m) ? "Add your student ID first." : /card missing/.test(m) ? "Add a photo of your ID card." : /students only/.test(m) ? "Hostel groups are for students. Check who you are under My account." : /too many asks/.test(m) ? "You are waiting for 10 groups. Let some answer first." : /too many groups/.test(m) ? "You have started 5 groups today. Try again tomorrow." : /too many surveys/.test(m) ? "Only 5 surveys a day." : /too many offers/.test(m) ? "You have posted 15 offers today. Try again tomorrow." : /too many bids/.test(m) ? "You have sent 30 offers today. Try again tomorrow." : /want is closed/.test(m) ? "This is closed now." : /bid is gone/.test(m) ? "This offer was taken back." : /too many messages/.test(m) ? "Too many messages in one hour. Wait a little." : /offer is gone/.test(m) ? "This offer is no longer there." : /row-level security/.test(m) ? "You cannot post right now. Check your account." : m === "signed out" ? "Sign in again." : "That did not work. Try again."; };
 })();
