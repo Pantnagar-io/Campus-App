@@ -27,6 +27,7 @@
     riding: ["The ride has already begun.", "सवारी शुरू हो चुकी है।"],
     on_duty: ["You are on duty as a driver. End that first.", "आप ड्यूटी पर हैं। पहले उसे खत्म करें।"],
     not_allowed: ["This is not yours to change.", "इसे आप नहीं बदल सकते।"],
+    papers: ["All three papers are needed: licence, registration and insurance.", "तीनों कागज़ ज़रूरी हैं: लाइसेंस, गाड़ी के कागज़ और बीमा।"],
     failed: ["That did not work. Try again.", "यह नहीं हुआ। फिर कोशिश करें।"],
   };
   const fail = (code, more) => { const c = SAY[code] ? code : "failed"; return Object.assign(new Error(SAY[c][0]), { code: c, say: SAY[c][0], hi: SAY[c][1] }, more); };
@@ -64,6 +65,18 @@
         return { status: r.status, body: v };
       } catch (e) { throw e.code === "offline" ? e : fail("offline"); } finally { unwait(t); }
     };
+    // The papers of drivers: private photos. A big one over a slow line may take a minute. Only the driver and the owner can open them.
+    const PAPERS = ["licence", "registration", "insurance"], BOX = "driver_papers";
+    const file = async (method, path, body, type = "application/json") => {
+      const c = await settings(), s = await session(), stop = new AbortController(), t = wait(() => stop.abort(), 60000);
+      try {
+        const r = await web(c.url + "/storage/v1/object/" + path, { method, signal: stop.signal, headers: { apikey: c.key, Authorization: "Bearer " + s.access, ...(body ? { "Content-Type": type } : {}) }, body });
+        if (r.status === 401) throw fail("login"); if (r.status === 429 || r.status >= 500) throw fail("offline"); if (!r.ok) throw fail("failed"); return r;
+      } catch (e) { throw e.code && SAY[e.code] ? e : fail("offline"); } finally { unwait(t); }
+    };
+    // What this driver sent before and no longer needs. Never fails: it is tried again with the next papers.
+    const tidy = async (keep) => { try { const { uid } = await session(), l = JSON.parse(await (await file("POST", "list/" + BOX, JSON.stringify({ prefix: uid, limit: 100 }))).text()), old = l.map((f) => `${uid}/${f.name}`).filter((x) => !keep.includes(x)); if (old.length) await file("DELETE", BOX, JSON.stringify({ prefixes: old })); } catch { /* next time */ } };
+    const word = () => Array.from(crypto.getRandomValues(new Uint8Array(15)), (b) => (b % 36).toString(36)).join("");
     // The session is read fresh each time: the app may have renewed it in another window, or somebody else may have logged in.
     // One that the app must renew is never deleted here: only the app logs people out.
     let renewing = null;
@@ -179,7 +192,14 @@
       report: (id, why, note) => V("report", { ride: id, reason: text(why, 60), words: text(note, 300) }).then(() => {}),
 
       me: () => V("driver_me"),
-      apply: ({ name, tag }) => V("apply", { called: text(name, 40), number: text(tag, 14) }),
+      // `papers` has a photo (Blob) for each of the three. A photo that has arrived is replaced by its place there, so a second try sends only the rest.
+      apply: async ({ name, tag, papers = {} }) => {
+        if (PAPERS.some((k) => !papers[k])) throw fail("papers");
+        for (const k of PAPERS) if (typeof papers[k] !== "string") { const to = `${(await session()).uid}/${word()}.jpg`; await file("POST", `${BOX}/${to}`, papers[k], "image/jpeg"); papers[k] = to; }
+        const l = PAPERS.map((k) => papers[k]), r = await V("apply", { called: text(name, 40), number: text(tag, 14), licence: l[0], registration: l[1], insurance: l[2] }); await tidy(l); return r;
+      },
+      paper: async (path) => (await file("GET", `authenticated/${BOX}/${path}`)).blob(),
+      remind: () => V("remind"),
       duty: async (yes, phone) => { const s = await D("duty", { yes: !!yes, device: text(phone, 40) }); if (!yes) spot = null; else if (spot) { try { return await driver.ask(); } catch { /* the loop goes on */ } } return s; },
       // Never fails. The position goes out at once when it is time, otherwise with the next question.
       here: async (p) => {
@@ -203,7 +223,8 @@
       testers: async () => local(await V("testers")),
       setTester: (id, yes) => V("set_tester", { who: id, yes: !!yes }).then(() => {}),
       drivers: async () => local(await V("drivers")),
-      decide: (id, what, note) => V("decide", { who: id, what, words: text(note, 300) }).then(() => {}),
+      // After a no the photos are deleted: they are not needed any more.
+      decide: async (id, what, note, papers) => { await V("decide", { who: id, what, words: text(note, 300) }); if (what === "no" && papers) await file("DELETE", BOX, JSON.stringify({ prefixes: PAPERS.map((k) => papers[k]) })).catch(() => {}); },
       reports: async () => local(await V("reports")),
       closeReport: (id, note) => V("report_close", { report: id, words: text(note, 300) }).then(() => {}),
     };

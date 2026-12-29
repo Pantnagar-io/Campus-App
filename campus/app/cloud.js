@@ -112,7 +112,7 @@
   };
   C.signOut = async () => { await C.push.off().catch(() => {}); try { await call("/auth/v1/logout?scope=local", { method: "POST" }); } catch { /* gone anyway */ } C.forget(); };
   // Every file goes before the account does: afterwards nobody is left who may delete them. So a box that cannot be emptied stops it, and the person can try again.
-  C.BOXES = ["cards", "offers", "study", "talk", "chat"];
+  C.BOXES = ["cards", "offers", "study", "talk", "chat", "driver_papers"];
   C.emptyBox = async (box) => {
     for (let gone = new Set(); ;) {
       const l = (await call(`/storage/v1/object/list/${box}`, { method: "POST", body: { prefix: C.uid(), limit: 1000 } }).catch((e) => { if (/bucket not found/i.test(e.message)) return []; throw e; })) || [];   // a database without this box yet

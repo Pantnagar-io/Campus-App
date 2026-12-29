@@ -82,7 +82,7 @@
       if (!u.gps()) { S.gps = "none"; u.toast("इस फ़ोन में GPS नहीं है। / This phone has no GPS."); return; }
       if (!(await u.askGps())) return;
       while ((await u.gpsState()) === "denied") if (!(await u.gpsOff())) return;
-      S.ended = ""; wanted = true; try { if (!(await u.grown(async () => { await R.duty(true, phone); return true; }))) { wanted = false; return; } } catch (e) { wanted = false; if (e.code === "closed") { S.closed = true; show(); return; } throw e; } S.duty = true; S.phone = phone; S.known = true; work(); show();
+      S.ended = ""; wanted = true; try { if (!(await u.grown(async () => { await R.duty(true, phone); return true; }))) { wanted = false; return; } } catch (e) { wanted = false; if (e.code === "closed") { S.closed = true; show(); return; } if (e.code === "papers") { await who(); return; } throw e; } S.duty = true; S.phone = phone; S.known = true; work(); show();
     }
 
     // --- Screens ---
@@ -101,8 +101,8 @@
       const m = S.me;
       if (!signed() || S.out) { clear(); u.draw("login", `<h2>${two("टुक-टुक चलाएँ", "Drive a tuk-tuk")}</h2><p>पहले अपना खाता खोलें। मुफ़्त है।<br>First log in or make a driver's account. It is free.</p><a class="tt-big go" href="../app/#driver">लॉग इन करें <small lang="en">Log in</small></a>${student}`, acts); return; }
       if (!m) { if (S.off || S.msg) u.draw("retry" + S.msg, `<h2>${S.off ? two("इंटरनेट नहीं है", "No internet") : two("अभी नहीं खुला", "It did not open")}</h2><p>${S.off ? "डेटा या वाई-फ़ाई देखें। अपने आप फिर कोशिश होगी।<br>Check mobile data or Wi-Fi. It tries again by itself." : esc(S.msg)}</p>${act("again", "फिर कोशिश करें", "Try again")}`, acts); else u.wait(); return; }
-      if (m.state === "none") { clear(); apply(m); return; }
-      if (m.state === "waiting") { clear(); u.draw("waiting" + m.tag, `<h2>${two("मंज़ूरी का इंतज़ार", "Waiting for approval")}</h2><div class="tt-who"><span><b>${esc(m.name)}</b></span><span class="tt-plate">${esc(m.tag)}</span></div><p>ऐप की टीम आपकी जानकारी देखेगी। मंज़ूरी मिलते ही यह पेज खुद बदल जाएगा।<br>The team checks your details. This page changes by itself when you are approved.</p>${act("again", "अभी देखें", "Check now")}${student}`, acts); return; }
+      if (m.state === "none" || m.state === "papers") { clear(); apply(m); return; }
+      if (m.state === "waiting") { clear(); u.draw("waiting" + m.tag, `<h2>${two("मंज़ूरी का इंतज़ार", "Waiting for approval")}</h2><div class="tt-who"><span><b>${esc(m.name)}</b></span><span class="tt-plate">${esc(m.tag)}</span></div><p>ऐप की टीम आपकी जानकारी और कागज़ देखेगी। मंज़ूरी मिलते ही यह पेज खुद बदल जाएगा।<br>The team checks your details and papers. This page changes by itself when you are approved.</p>${act("again", "अभी देखें", "Check now")}${student}`, acts); return; }
       if (m.state === "stopped") { clear(); u.draw("stopped" + m.note, `<h2>${two("आप अभी नहीं चला सकते", "You cannot drive just now")}</h2>${m.note ? `<p class="tt-cash">${esc(m.note)}</p>` : ""}<p>ऐप की टीम ने आपको रोका है। उनसे बात करें।<br>The team has stopped you. Please talk to them.</p>${student}`, acts); return; }
       if (!S.known) { u.wait(); return; }
       if (S.duty && !here()) { clear(); u.draw("other", `<h2>${two("ड्यूटी दूसरे फ़ोन पर चालू है", "On duty on another phone")}</h2><p>एक समय में एक ही फ़ोन चलता है।<br>Only one phone can be on duty at a time.</p>${act("take", "इस फ़ोन पर चलाएँ", "Use this phone", "go")}`, acts); return; }
@@ -121,9 +121,30 @@
       u.strip(r ? `<strong data-far>…</strong><span>${esc((r.state === "riding" ? r.to : r.from).name)}<small>${r.state === "riding" ? "छात्र को यहाँ उतारें / Drop the student here" : "छात्र यहाँ है / The student is here"}</small></span>` : "");
       const pill = u.$("[data-pill]"); pill.style.visibility = ok ? "" : "hidden"; if (S.today) pill.textContent = "आज / Today: " + S.today.filter((x) => x.state === "done").length;
     }
+    // The three papers. Without all of them nobody can ask to drive, and who was let in before cannot go on duty.
+    const PAPERS = [["licence", "ड्राइविंग लाइसेंस", "Driving licence"], ["registration", "गाड़ी के कागज़ (RC)", "Registration of the tuk-tuk"], ["insurance", "बीमा (इंश्योरेंस)", "Insurance"]], photos = {}, shown = {};
     function apply(m) {
-      u.draw("apply" + (m.note || ""), `<h2>${two("टुक-टुक चलाना शुरू करें", "Start driving")}</h2>${m.note ? `<p class="tt-cash">${esc(m.note)}</p>` : ""}<label>आपका नाम / Your name<input name="name" maxlength="40" autocomplete="name"></label><label>टुक-टुक नंबर / Tuk-tuk number<input name="tag" maxlength="14" autocomplete="off" autocapitalize="characters" placeholder="UK06 TA 1234"></label><p class="err" role="alert" data-e></p>${act("apply", "मंज़ूरी के लिए भेजें", "Send for approval", "go")}<p>छात्र सवारी तय होने पर आपका पहला नाम और नंबर देखते हैं।<br>Students see your first name and number once a ride is agreed.</p>${student}`, acts);
-      const n = u.$("[name=name]"), t = u.$("[name=tag]"); if (n && !n.dataset.f) { n.dataset.f = 1; n.value = m.name || kept.get("name") || ""; t.value = m.tag || opt.auto || kept.get("tag") || ""; }
+      const old = m.state === "papers";
+      u.draw("apply" + m.state + (m.note || ""), `<h2>${old ? two("ड्यूटी से पहले 3 कागज़ भेजें", "Send 3 papers before you go on duty") : two("टुक-टुक चलाना शुरू करें", "Start driving")}</h2>${m.note ? `<p class="tt-cash">${esc(m.note)}</p>` : ""}${old ? "<p>अब हर ड्राइवर के कागज़ ज़रूरी हैं। टीम की हाँ के बाद ड्यूटी चालू होगी।<br>Every driver now needs them. You can go on duty after the team says yes.</p>" : ""}<label>आपका नाम, जैसे लाइसेंस पर है / Your name, as on the licence<input name="name" maxlength="40" autocomplete="name"></label><label>टुक-टुक नंबर / Tuk-tuk number<input name="tag" maxlength="14" autocomplete="off" autocapitalize="characters" placeholder="UK06 TA 1234"></label><h3>तीनों की साफ़ फ़ोटो / A clear photo of each</h3>${PAPERS.map(([k, hi, en]) => `<label class="tt-paper" data-p="${k}"><img alt="" hidden><span><b>${hi}</b><small lang="en">${en}</small></span><em data-w></em><input type="file" accept="image/*" name="${k}" aria-label="${hi} / ${en}"></label>`).join("")}<p class="err" role="alert" data-e></p>${act("apply", "मंज़ूरी के लिए भेजें", "Send for approval", "go")}<p>कागज़ सिर्फ़ ऐप का मालिक देखता है, छात्र नहीं। जब तक आप चलाते हैं, तब तक रखे जाते हैं। <a href="../privacy.html">प्राइवेसी</a><br>Only the owner of the app sees the papers, students do not. They are kept while you drive. Students see your first name and number once a ride is agreed. <a href="../privacy.html">Privacy</a></p>${student}`, acts);
+      const n = u.$("[name=name]"), t = u.$("[name=tag]"); if (!n || n.dataset.f) return;
+      n.dataset.f = 1; n.value = m.name || kept.get("name") || ""; t.value = m.tag || opt.auto || kept.get("tag") || "";
+      for (const [k] of PAPERS) {
+        const box = u.$(`[data-p=${k}]`), mark = () => { box.classList.toggle("have", !!photos[k]); box.querySelector("[data-w]").textContent = photos[k] ? "✓ बदलें / Change" : "फ़ोटो डालें / Add photo"; const im = box.querySelector("img"); im.hidden = !shown[k]; if (shown[k]) im.src = shown[k]; };
+        box.querySelector("input").onchange = async (e) => {
+          const f = e.target.files[0]; e.target.value = ""; if (!f) return; const err = u.$("[data-e]"); err.textContent = "";
+          try { const b = await small(f); photos[k] = b; if (shown[k]) URL.revokeObjectURL(shown[k]); shown[k] = URL.createObjectURL(b); mark(); } catch (x) { err.textContent = x.tiny ? "फ़ोटो बहुत छोटी है। साफ़ फ़ोटो लें। / The photo is too small. Take a clear one." : "यह फ़ोटो नहीं खुली। दूसरी चुनें। / This photo could not be read. Choose another."; }
+        };
+        mark();
+      }
+    }
+    // Large enough to read the small print, small enough for a slow line. Drawing it anew also removes the place where it was taken.
+    async function small(f) {
+      const im = await createImageBitmap(f, { imageOrientation: "from-image" }); if (Math.max(im.width, im.height) < 500) throw Object.assign(new Error("small"), { tiny: true });
+      for (let most = 1800, q = 0.82; ; most *= 0.8, q -= 0.06) {
+        const k = Math.min(1, most / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+        const b = await new Promise((ok) => c.toBlob(ok, "image/jpeg", q)); if (!b) throw new Error("no picture"); if (b.size < 1500000 || most < 900) return b;
+      }
     }
     function ride(r) {
       const st = r.state, k = `${r.id}/${st}`;
@@ -192,7 +213,7 @@
     const acts = {
       again: (b) => u.once(b, who), student: () => { location.hash = "#student"; }, on: (b) => u.once(b, () => duty(true)), off: (b) => u.once(b, () => duty(false)), take: (b) => u.once(b, () => duty(true)), sound: () => { TT.sound.beep(); setTimeout(paint, 200); },
       gps: async () => { if (["no", "off"].includes(S.gps) && !asking) { asking = true; const y = await u.gpsOff(); asking = false; if (y) { if (watching) { watching.G.clearWatch(watching.id); watching = null; } work(); } } },
-      apply: (b) => u.once(b, async () => { const n = u.$("[name=name]").value.trim(), t = u.$("[name=tag]").value.trim().toUpperCase().replace(/\s+/g, " "), e = u.$("[data-e]"); if ((n.match(/\p{L}/gu) || []).length < 3) { e.textContent = "अपना पूरा नाम लिखें। / Write your full name."; return; } if (!/^(?=.*\d)[A-Z0-9 -]{4,14}$/.test(t)) { e.textContent = "टुक-टुक का नंबर लिखें, जैसे UK06 TA 1234। / Write the number of the tuk-tuk."; return; } if (!(await u.grown(async () => { await R.apply({ name: n, tag: t }); return true; }))) return; kept.set("name", n); kept.set("tag", t); await who(); }),
+      apply: (b) => u.once(b, async () => { const n = u.$("[name=name]").value.trim(), t = u.$("[name=tag]").value.trim().toUpperCase().replace(/\s+/g, " "), e = u.$("[data-e]"); if ((n.match(/\p{L}/gu) || []).length < 3) { e.textContent = "अपना पूरा नाम लिखें। / Write your full name."; return; } if (!/^(?=.*\d)[A-Z0-9 -]{4,14}$/.test(t)) { e.textContent = "टुक-टुक का नंबर लिखें, जैसे UK06 TA 1234। / Write the number of the tuk-tuk."; return; } const gone = PAPERS.filter(([k]) => !photos[k]); if (gone.length) { e.textContent = `अभी बाकी है: ${gone.map((x) => x[1]).join(", ")} / Still missing: ${gone.map((x) => x[2].toLowerCase()).join(", ")}.`; return; } e.textContent = "भेज रहे हैं… / Sending…"; try { if (!(await u.grown(async () => { await R.apply({ name: n, tag: t, papers: photos }); return true; }))) return; } finally { e.textContent = ""; } kept.set("name", n); kept.set("tag", t); for (const [k] of PAPERS) { if (shown[k]) URL.revokeObjectURL(shown[k]); delete photos[k]; delete shown[k]; } await who(); }),
       arrived: (b) => u.once(b, () => R.arrived(S.ride.id)),
       end: async (b) => { const id = S.ride.id, v = await u.card(two("सवारी पूरी हुई?", "End the ride?"), `<p class="tt-cash">${CASH}</p>`, [["y", "हाँ, पहुँच गए <small>Yes, we are there</small>", "go"], ["", "नहीं / Not yet", "link"]]); if (v) u.once(b, () => R.end(id)); },
       cancel: async () => { const id = S.ride.id, v = await u.reasons(two("सवारी रद्द करें?", "Cancel the ride?"), ["छात्र नहीं मिला / I cannot find the student", "टुक-टुक खराब है / My tuk-tuk broke down", "बहुत दूर है / Too far", "किराया तय नहीं हुआ / No agreement on the fare", "कुछ और / Something else"], { yes: "रद्द करें <small>Cancel the ride</small>", no: "वापस / Back", cls: "stop" }); if (v) try { await R.cancel(id, v.why); } catch (e) { u.fail(e); } },

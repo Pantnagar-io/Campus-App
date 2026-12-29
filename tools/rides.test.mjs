@@ -15,14 +15,14 @@ function phone({ skew = 0, session = {}, server } = {}) {
   if (session) p.data.set(KEY, JSON.stringify({ access: "token-1", refresh: "refresh-1", until: T0 + skew + HOUR, uid: "me", email: "", ...session }));
   p.state = { ride: null }; p.duty = { duty: false, phone: null, offer: null, ride: null };
   p.answer = server || ((name) => ({ status: 200, body: name === "mine" ? p.state : name === "here" ? p.duty : null }));
-  const box = { console, URL, AbortController, Math, Date, JSON, Promise };
+  const box = { console, URL, AbortController, Math, Date, JSON, Promise, Uint8Array, crypto: globalThis.crypto };
   box.window = box; vm.createContext(box); vm.runInContext(code, box);
   p.rides = box.TukTuk.createRides({
     settings: { url: "https://x.supabase.co", key: "public" }, now: () => p.t + skew, page: p.page, on: (what, fn) => { p.on[what] = fn; },
     store: { getItem: (k) => p.data.get(k) ?? null, setItem: (k, v) => p.data.set(k, v) },
     setTimeout: (fn, ms) => { const x = { fn, at: p.t + ms, id: ++p.n }; p.timers.push(x); return x.id; }, clearTimeout: (id) => { p.timers = p.timers.filter((x) => x.id !== id); },
     fetch: async (url, o) => {
-      const name = url.replace(/^.*\/(ride_)?/, "").replace(/\?.*/, ""), args = JSON.parse(o.body), token = o.headers.Authorization.slice(7); p.calls.push({ name, args, token, t: p.t });
+      const name = url.replace(/^.*\/(ride_)?/, "").replace(/\?.*/, ""), args = typeof o.body === "string" ? JSON.parse(o.body) : { photo: o.body }, token = o.headers.Authorization.slice(7); p.calls.push({ name, args, token, t: p.t, url, method: o.method });
       const r = await new Promise((ok, no) => { o.signal?.addEventListener("abort", () => no(new Error("aborted"))); Promise.resolve().then(() => p.answer(name, args, token)).then(ok, no); });
       const body = r.body && !Array.isArray(r.body) && r.status === 200 && ["mine", "here", "ask", "cancel", "answer", "duty", "start", "end", "history", "arrived"].includes(name) && !r.body.error ? { now: new Date(p.t).toISOString(), ...r.body } : r.body;
       return { ok: r.status < 300, status: r.status, text: async () => (typeof body === "string" ? body : body == null ? "" : JSON.stringify(body)) };
@@ -102,7 +102,7 @@ test("somebody else logs in on this phone: nothing of the first person is shown 
   const late = []; p.rides.watch((r) => late.push(r)); assert.deepEqual(late, []);
 });
 test("what the database refuses is said in words, in two languages", async () => {
-  for (const c of ["blocked", "busy", "gone", "not_driver", "adult", "terms", "profile", "place", "closed", "slow", "riding", "on_duty"]) { const p = phone({ server: () => no("ride:" + c) }), e = await p.rides.apply({ name: "a", tag: "b" }).catch((x) => x); assert.equal(e.code, c); assert.ok(e.say.length > 10 && /[ऀ-ॿ]/.test(e.hi), c); }
+  for (const c of ["blocked", "busy", "gone", "not_driver", "adult", "terms", "profile", "place", "closed", "slow", "riding", "on_duty", "papers"]) { const p = phone({ server: () => no("ride:" + c) }), e = await p.rides.apply({ name: "a", tag: "b", papers: { licence: "me/a.jpg", registration: "me/b.jpg", insurance: "me/c.jpg" } }).catch((x) => x); assert.equal(e.code, c); assert.ok(e.say.length > 10 && /[ऀ-ॿ]/.test(e.hi), c); }
   for (const [r, c] of [[{ status: 404, body: { code: "PGRST202", message: "no function" } }, "failed"], [no("ride:login", 403), "login"], [{ status: 503, body: "<html>" }, "offline"], [{ status: 200, body: "<html>" }, "offline"], [{ status: 429, body: null }, "offline"]]) { const p = phone({ server: () => r }); let e; p.rides.me().catch((x) => { e = x; }); await p.pass(2); assert.equal(e.code, c); }
   const p = phone(); p.answer = () => ({ status: 200, body: { error: "wrong_code", left: 3 } }); let e = await p.rides.start("r1", "१२ ३४").catch((x) => x); assert.deepEqual([e.code, e.left], ["wrong_code", 3]); assert.equal(p.calls[0].args.code, "1234", "digits of Hindi keyboards");
   p.answer = () => ({ status: 200, body: { error: "locked", wait: 41 } }); e = await p.rides.start("r1", "1").catch((x) => x); assert.deepEqual([e.code, e.wait], ["locked", 41]);
@@ -151,7 +151,16 @@ test("a secret key in the settings is never used", async () => {
 test("a screen that breaks does not stop the others", async () => {
   const p = phone(), log = console.error; console.error = () => {}; try { p.rides.watch(() => { throw new Error("broken screen"); }); p.rides.watch(p.hear); await p.settle(); assert.equal(p.says.length, 1); } finally { console.error = log; }
 });
+test("a driver's three papers: none may be missing, a second try sends only the rest, old ones go", async () => {
+  const p = phone(), papers = { licence: "photo one", registration: "photo two" }, blob = (x) => ({ size: 9, x }); for (const k in papers) papers[k] = blob(k);
+  assert.equal((await p.rides.apply({ name: "Ramesh", tag: "UK06", papers }).catch((e) => e)).code, "papers"); assert.equal(p.calls.length, 0, "nothing is sent before all three are there");
+  papers.insurance = blob("insurance"); let n = 0; p.answer = () => (++n === 2 ? offline() : { status: 200, body: {} }); assert.equal((await p.rides.apply({ name: "Ramesh", tag: "UK06", papers }).catch((e) => e)).code, "offline"); assert.match(papers.licence, /^me\/[0-9a-z]{15}\.jpg$/); assert.equal(typeof papers.registration, "object");
+  p.calls.length = 0; p.answer = (name) => ({ status: 200, body: name === "apply" ? { state: "waiting" } : name === "driver_papers" && p.calls.at(-1).method === "POST" ? [{ name: "old.jpg" }, { name: papers.licence.slice(3) }] : {} });
+  assert.equal((await p.rides.apply({ name: "Ramesh", tag: "UK06", papers })).state, "waiting"); const sent = p.calls.filter((c) => c.args.photo); assert.deepEqual(sent.map((c) => c.args.photo.x), ["registration", "insurance"]); assert.ok(sent.every((c) => /\/storage\/v1\/object\/driver_papers\/me\/[0-9a-z]+\.jpg$/.test(c.url)));
+  const a = p.calls.find((c) => c.name === "apply").args; assert.deepEqual([a.licence, a.registration, a.insurance], [papers.licence, papers.registration, papers.insurance]); assert.deepEqual(p.calls.at(-1).args.prefixes, ["me/old.jpg"]); assert.equal(p.calls.at(-1).method, "DELETE");
+  p.calls.length = 0; await p.rides.decide("d", "ok", "", papers); assert.equal(p.calls.length, 1); await p.rides.decide("d", "no", "blurred", papers); assert.deepEqual(p.calls.at(-1).args.prefixes, [papers.licence, papers.registration, papers.insurance]);
+});
 test("everything the contract names is there", () => {
-  const p = phone(); for (const f of "signedIn adult quote nearby ask mine watch cancel rate report history me apply duty here watchDriver answer arrived start end today open allowed setOpen testers setTester drivers decide reports closeReport".split(" ")) assert.equal(typeof p.rides[f], "function", f);
+  const p = phone(); for (const f of "signedIn adult quote nearby ask mine watch cancel rate report history me apply duty here watchDriver answer arrived start end today open allowed setOpen testers setTester drivers decide reports closeReport paper remind".split(" ")) assert.equal(typeof p.rides[f], "function", f);
   assert.ok(!/document\.(create|query|getEl)|innerHTML/.test(code)); assert.ok(!/fare|price/i.test(code), "the app knows no fare");
 });
