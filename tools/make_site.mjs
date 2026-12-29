@@ -31,7 +31,7 @@ if (fs.existsSync(path.join(next, "index.html"))) {
   fs.cpSync(next, path.join(site, "next"), { recursive: true });
   console.log("site/next/  the new viewer");
 } else console.log("apps/web/dist not found: the new viewer is not included (run npm run build first)");
-// the tuk-tuk radar: light map, QR stickers and live-sync settings under /tuktuk/
+// tuk-tuk rides: the page, its map, QR stickers and the server settings under /tuktuk/
 buildTukTuk(root, path.join(site, "tuktuk"));
 // the Pantnagar Campus app under /app/
 buildApp(root, path.join(site, "app"));
