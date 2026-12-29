@@ -21,7 +21,7 @@ The Campus App is a digital university that its own people build ([why](docs/vis
 | The Campus App | `campus/app`, `tools/app_site.mjs`, tests in `tools/app.test.mjs` |
 | Study guides | `campus/app/guides`, `tools/guides.mjs` |
 | Database and alerts | `supabase` |
-| Tuk-tuk map | `campus/tuktuk`, `tools/tuktuk_site.mjs` |
+| Tuk-tuk rides | `campus/tuktuk`, `campus/app/rideowner.js`, `tools/tuktuk_site.mjs`; try them with `node tools/ride_preview.mjs` |
 | 3D campus and street view | `campus/js/campus.js` |
 | "Try an idea" planning | `campus/js/plan.js`, `twin/sim/src` (Rust, also built to WebAssembly) |
 | Map data pipeline | `twin/src` (Rust) |
@@ -64,7 +64,7 @@ cargo build --release
 
 Without Rust, `node tools/bundle_campus.mjs` rebuilds the single page after a change in `campus/js`.
 
-- Keep the viewer offline-capable: data as scripts, no network calls at run time. (Exceptions: live weather, and the tuk-tuk radar once it is opened.)
+- Keep the viewer offline-capable: data as scripts, no network calls at run time. (Exceptions: live weather, and the shops.)
 - Keep rendering light (merged geometry, levels of detail, render on demand); the target machine has integrated graphics.
 - Rust dependencies must be pure Rust (the Windows GNU toolchain here has no C compiler).
 - New model? Document its equations and limits in `docs/sandbox.md` and the catalogue's `models` text, which also goes into every report.

@@ -21,7 +21,7 @@ Shared by all: `logic.js` (records on the phone and calculations), `cloud.js` (e
 | Shared through the server | Only on this phone |
 | --- | --- |
 | Account and page, messages, groups, discussions, market, Wanted, shops, notices, surveys, feedback, outlines and papers given to everyone | Chosen exams, your own outlines and flashcards, gym notes, asks in Ask Pantnagar |
-| Tuk-tuk positions while a driver is on duty (not stored) | The demos: no dues, problem reports, tree tags, food waste, water reuse, bicycles |
+| Tuk-tuk rides ([tuktuk.md](tuktuk.md) says what is stored) | The demos: no dues, problem reports, tree tags, food waste, water reuse, bicycles |
 
 **Backup** (under You) saves the phone's own records to a file. Clearing the browser deletes them.
 

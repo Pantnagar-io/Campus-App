@@ -26,7 +26,7 @@ Together they make the loop a university needs: **learn, ask, build, earn, and c
 | **Study** | Exam dates by course code, complete guides with a daily plan, flashcards, practice tests and mind maps, course outlines and old papers given by students |
 | **People** | Hostel and class groups, private messages, people's pages, colleges and departments, one discussion feed for students and alumni |
 | **Market** | Sell a thing, a skill or a service; say what you want made and receive offers; menus and prices of campus shops, with an order list to read out on a call |
-| **Getting around** | Tuk-tuks on a live map for students and drivers, the campus in 3D, live weather |
+| **Getting around** | Ask for a tuk-tuk and see it come, a page for its drivers, the campus in 3D, live weather |
 | **Daily needs** | Links for fees, documents and the library, hostel and emergency numbers, gyms near campus, notices, alerts on the phone |
 | **Safety** | Report and block, a warning before something private is sent, held posts, a student team that answers |
 
@@ -45,7 +45,7 @@ We say this plainly in the app too, under **What is real**.
 | [`campus/app/`](campus/app) | **The Campus App**: plain JavaScript, no framework, opens without internet. [docs/app.md](docs/app.md) |
 | [`campus/app/guides/`](campus/app/guides) | Study guides, one text file for each course |
 | [`supabase/`](supabase) | The database: tables, access rules, phone alerts. [docs/database.md](docs/database.md) |
-| [`campus/tuktuk/`](campus/tuktuk) | The live tuk-tuk map. [docs/tuktuk.md](docs/tuktuk.md) |
+| [`campus/tuktuk/`](campus/tuktuk) | Tuk-tuk rides. [docs/tuktuk.md](docs/tuktuk.md) |
 | [`campus/`](campus), [`twin/`](twin), [`apps/web/`](apps/web) | The campus in 3D, its data pipeline (Rust) and its next viewer. [docs/campus-3d.md](docs/campus-3d.md) |
 | [`tools/`](tools) | Builds the site, the guides and the map data; the tests |
 | [`docs/`](docs/README.md) | Everything explained, with a list of what to read first |

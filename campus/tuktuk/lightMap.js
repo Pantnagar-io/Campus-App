@@ -1,5 +1,5 @@
-/* Tuk-tuk radar: a plain 2D campus map on a canvas, for phones where the 3D twin is slow. Same data as the twin
-   (campus-core.js is cut from campus-data.js by tools/tuktuk_site.mjs) and the same methods as twinLayer.js. */
+/* The 2D campus map on a canvas, light enough for cheap phones. Used by the tuk-tuk page and by the app. Same data as the
+   3D campus (campus-core.js is cut from campus-data.js by tools/tuktuk_site.mjs). */
 (() => {
   "use strict";
   const TT = (window.TukTuk = window.TukTuk || {});
@@ -9,7 +9,7 @@
     const LIGHT = { land: "#e9edf6", green: "#d3e8d8", water: "#b4d2f2", bld: "#cfd4e4", hostel: "#dccbf0", academic: "#ffdca0", case: "#bcc3d8", road: "#ffffff", big: "#ffd873", track: "#d6dbe9", ink: "#1c1f40", halo: "rgba(255,255,255,.9)" };
     const DARK = { land: "#0d1029", green: "#12283a", water: "#173a68", bld: "#232850", hostel: "#43306e", academic: "#574226", case: "#070919", road: "#454b7c", big: "#a27a2c", track: "#282d55", ink: "#e6e8ff", halo: "rgba(10,12,31,.92)" };
     const cam = { x: -350, z: -250, s: 0.32 }, goal = { ...cam }; // s: pixels per metre
-    let pad = [0, 0], tapFn = null, dirty = true, userMoved = false, w = 0, h = 0, dpr = 1;
+    let pad = [0, 0], way = null, tapFn = null, dirty = true, userMoved = false, w = 0, h = 0, dpr = 1;
     const MIN = 0.03, MAX = 4;
 
     // Shapes are grouped in 400 m tiles as Path2D, so only what is on screen is drawn.
@@ -52,6 +52,7 @@
       line("road", C.road, 1.6, 5.4); line("big", C.big, 3, 9);
       if (s > 0.1) fill("bld", C.bld);
       fill("hostel", C.hostel); fill("academic", C.academic);
+      if (way) for (const [c, px] of [[dark.matches ? "#0d1029" : "#ffffff", 11], [dark.matches ? "#8fa9ff" : "#2148c7", 6.5]]) { ctx.strokeStyle = c; ctx.lineWidth = px / s; ctx.stroke(way); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.font = "600 12px system-ui, -apple-system, Roboto, 'Noto Sans', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.lineWidth = 3.5; ctx.strokeStyle = C.halo; ctx.fillStyle = C.ink;
@@ -114,6 +115,15 @@
       // `dist` is a camera distance in the 3D twin; here it becomes the matching scale.
       focus({ x, z, dist }) { if (dist) goal.s = Math.max(MIN, Math.min(MAX, h / (0.93 * dist))); goal.x = x; goal.z = z + (pad[1] - pad[0]) / 2 / goal.s; userMoved = false; },
       setPadding(top, bottom) { pad = [top, bottom]; },
+      // Shows all these [x, z] points in the part of the map that no bar or sheet covers.
+      fit(pts) {
+        const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+        goal.s = Math.max(MIN, Math.min(1.1, (w - 110) / Math.max(1, x1 - x0), Math.max(60, h - pad[0] - pad[1] - 130) / Math.max(1, z1 - z0)));
+        goal.x = (x0 + x1) / 2; goal.z = (z0 + z1) / 2 + (pad[1] - pad[0]) / 2 / goal.s; userMoved = false;
+      },
+      // The point in the middle of that part: where on the ground, and how far down the screen.
+      middle() { const y = (h + pad[0] - pad[1]) / 2; return { x: goal.x, z: goal.z + (y - h / 2) / goal.s, y }; },
+      setRoute(p) { way = null; if (p) { way = new Path2D(); for (let i = 0; i < p.length; i += 2) i ? way.lineTo(p[i], p[i + 1]) : way.moveTo(p[i], p[i + 1]); } dirty = true; },
       onTap(fn) { tapFn = fn; },
       userMoved: () => userMoved,
       setActive() {},

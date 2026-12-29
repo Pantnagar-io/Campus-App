@@ -81,13 +81,14 @@ export function buildTukTuk(root, out) {
   fs.writeFileSync(path.join(out, "config.json"), JSON.stringify(config));
   let page = "";
   for (const f of ["index.html", "qr.html"]) {
+    // The made-up rides (rideFake.js) never get in here: only tools/ride_preview.mjs adds them, to a copy.
     const html = fs.readFileSync(path.join(src, f), "utf8").replaceAll("campus-core.js", "campus-core.js?v=" + hash(coreJs)).replace("/* settings */", () => "window.TUKTUK_CONFIG=" + JSON.stringify(config).replaceAll("<", "\\u003c") + ";").replace(/<script src="([^"]+)"><\/script>/g, (tag, s) =>
-      s.startsWith("campus-core.js") ? tag : "<script>\n" + fs.readFileSync(path.join(src, s), "utf8").replaceAll("</script", "<\\/script") + "\n</script>");
+      s.startsWith("campus-core.js") ? tag : s === "rides.js" && !fs.existsSync(path.join(src, s)) ? (console.warn("campus/tuktuk/rides.js is missing: the page says that booking opens soon"), "") : "<script>\n" + fs.readFileSync(path.join(src, s), "utf8").replaceAll("</script", "<\\/script") + "\n</script>");
     fs.writeFileSync(path.join(out, f), html);
     if (f === "index.html") page = html;
   }
   fs.writeFileSync(path.join(out, "sw.js"), fs.readFileSync(path.join(src, "sw.js"), "utf8").replace("__VERSION__", hash(page)).replace("__CORE__", "campus-core.js?v=" + hash(coreJs)).replace("__BLOCKS__", "campus-blocks.js?v=" + hash(blocksJs)));
   for (const f of ["manifest.json", "fav.png", "icon-192.png", "icon-512.png", "logo-poster-192.png", "logo-poster-512.png", "logo-poster-mask.png"]) fs.copyFileSync(path.join(src, f), path.join(out, f));
 
-  console.log(`site/tuktuk/  light map ${(fs.statSync(path.join(out, "campus-core.js")).size / 1e3).toFixed(0)} kB, live sync ${config.supabaseUrl && config.supabaseAnonKey ? "configured" : "NOT configured (demo and same-browser tabs only)"}`);
+  console.log(`site/tuktuk/  light map ${(fs.statSync(path.join(out, "campus-core.js")).size / 1e3).toFixed(0)} kB, server ${config.supabaseUrl && config.supabaseAnonKey ? "configured" : "NOT configured"}`);
 }
