@@ -93,7 +93,7 @@
       const o = { hi: false, after: '<button type="button" class="plain" data-out>Sign out</button>', bind: () => { $("[data-out]").onclick = async () => { await C.signOut(); location.hash = "#home"; go(); }; }, adult: () => { C.sayYes(true); go(); },
         young: async () => {
           const wait = () => { app.innerHTML = '<div class="gate form"><div class="in"><h1 tabindex="-1">One moment…</h1><p class="err" role="alert"></p></div></div>'; }; wait();
-          const drop = async () => { try { if (await C.dropEmpty()) A.tooYoung(o); else go(); } catch (e) { $(".err").textContent = C.say(e); $(".in").insertAdjacentHTML("beforeend", '<button class="btn main" data-again>Try again</button>'); $("[data-again]").onclick = () => { wait(); drop(); }; } };
+          const drop = async () => { try { if (await C.dropEmpty()) A.tooYoung(o); else go(); } catch (e) { if (!$(".gate .err")) return; $(".err").textContent = C.say(e); $(".in").insertAdjacentHTML("beforeend", '<button class="btn main" data-again>Try again</button>'); $("[data-again]").onclick = () => { wait(); drop(); }; } };
           await drop();
         } };
       A.askAge(o);

@@ -57,8 +57,8 @@
       : is(/Firefox|FxiOS/) ? "Firefox" + v(/(?:Firefox|FxiOS)\/(\d+)/) : is(/CriOS|Chrome/) ? "Chrome" + v(/(?:CriOS|Chrome)\/(\d+)/) : is(/Safari/) ? "Safari" + v(/Version\/(\d+)/) : "Other";
     return b + ", " + os;
   };
-  // Not a broken screen: no internet, a video that was stopped, a refused permission, and code that is not ours and tells us nothing.
-  A.crashIgnore = (e, message) => !!(e && e.offline) || /^(?:AbortError|NotAllowedError|NetworkError)$/.test(str(() => e.name)) || /^(?:Uncaught )?(?:Script error\.?$|ResizeObserver loop|(?:TypeError: )?(?:Failed to fetch|Load failed|NetworkError when|Failed to update a ServiceWorker))/i.test(str(() => e.message) || String(message || ""));
+  // Not a broken screen: no internet (iPhones have their own sentences for it), a video that was stopped, a refused permission, and code that is not ours and tells us nothing.
+  A.crashIgnore = (e, message) => !!(e && e.offline) || /^(?:AbortError|NotAllowedError|NetworkError)$/.test(str(() => e.name)) || /^(?:Uncaught )?(?:Script error\.?$|ResizeObserver loop|(?:TypeError: )?(?:Failed to fetch|Load failed|NetworkError when|Failed to update a ServiceWorker|The network connection was lost|The Internet connection appears to be offline|The request timed out|Could not connect to the server|A server with the specified hostname could not be found|cancelled\.?$))/i.test(str(() => e.message) || String(message || ""));
 
   // --- Noticing and sending -----------------------------------------------------------------------------------------
   if (typeof document === "undefined") return;
