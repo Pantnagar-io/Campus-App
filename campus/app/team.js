@@ -16,6 +16,8 @@
     const load = async (title, back, get, draw, again) => { const at = here(); page(title, loading, back); try { const r = await get(); if (here() === at) draw(r); } catch (e) { if (here() === at) failed($("[data-box]"), e, again); } };
     A.isScreen = (k) => Object.prototype.hasOwnProperty.call(S, k) && typeof S[k] === "function";   // for crash.js: which names after # are screens
     let me = null, when = 0; A.teamMe = async (fresh) => { if (!live()) return null; if (!fresh && Date.now() - when < 2e4) return me; me = await C.teamMe(); when = Date.now(); return me; };
+    // Which form to show; the database decides again. Without an answer, as if not.
+    A.may = async (power) => { try { const m = await A.teamMe(); return !!m && m.powers.includes(power); } catch { return false; } };
     A.keeps = (id) => !!(me && me.groups && me.groups.includes(id));
 
     // Home: what waits for me. Then, once, the welcome.
