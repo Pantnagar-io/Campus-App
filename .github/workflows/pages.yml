@@ -40,7 +40,7 @@ jobs:
           npm ci
           npm run build
       - name: Check the tuk-tuk radar and the campus app
-        run: node --test tools/*.test.mjs
+        run: node --test tools/tuktuk.test.mjs tools/app.test.mjs
       - name: Build the site
         # Optional: these win over campus/tuktuk/config.json. Use the publishable (anon) key, never a secret one.
         env:
