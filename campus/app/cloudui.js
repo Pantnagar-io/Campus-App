@@ -114,7 +114,7 @@
         if (at === "d2" && !A.phone(x.email)) return "10 अंक का मोबाइल नंबर लिखें। Write a 10-digit mobile number.";
         if (join && !last) { hold(); to(steps[n]); return ""; }
         const b = $("form .main"), was = b.textContent, whole = { ...v, ...x, who: hi ? { role: "driver", college: "Tuk-tuk driver", year: DRIVER } : join ? A.readWho(v.role, v).profile : null }; b.disabled = true; b.textContent = "One moment…"; $(".err").textContent = "";
-        (join ? C.join(whole) : C.enter(x.email, x.password)).then(() => { ways.v = { by: "phone" }; ways.at = "hello"; if (C.mustAgree) { go(); return; } if (C.profile && C.profile.year === DRIVER) { keepDriver(C.profile.name, whole.tag && String(whole.tag).trim().toUpperCase()); location.href = DUTY; return; } toast("Welcome, " + ((C.profile && C.profile.name) || "").split(" ")[0]); go(); }).catch((e) => { if (C.session) { go(); return; } b.disabled = false; b.textContent = was; hold(); if (/already registered/.test(C.say(e))) { C.error = C.say(e); to("enter"); } else $(".err").textContent = C.say(e); });
+        (join ? C.join(whole) : C.enter(x.email, x.password)).then(() => { ways.v = { by: "phone" }; ways.at = "hello"; if (C.mustAgree) { go(); return; } if (C.profile && C.profile.year === DRIVER) { keepDriver(C.profile.name, whole.tag && String(whole.tag).trim().toUpperCase()); location.href = DUTY; return; } toast("Welcome, " + ((C.profile && C.profile.name) || "").split(" ")[0]); go(); }).catch((e) => { if (C.session) { if (hi) keepDriver(whole.name, String(whole.tag || "").trim().toUpperCase()); ways.v = { by: "phone" }; ways.at = "hello"; go(); const er = $(".err"); if (C.left && er) er.textContent = C.say(e); return; } b.disabled = false; b.textContent = was; hold(); if (/already registered/.test(C.say(e))) { C.error = C.say(e); to("enter"); } else $(".err").textContent = C.say(e); });
         return "";
       });
     };
@@ -127,7 +127,7 @@
       const edit = mode === "edit";
       if (!C.on) { page("You", more()); A.install.bind(); return; }
       if (!C.session) { S.login(); return; }
-      const p = C.profile || {}, first = !p.ready;
+      const p = C.profile && C.profile.ready ? C.profile : { ...C.profile, ...C.left }, first = !p.ready;
       const driver = p.year === DRIVER, role = driver ? "" : draft.role || A.guessRole(p) || ways.v.role || "";
       const done = !first && !edit && (driver || !C.rooms() || (p.role && p.listed));
       const mail = `<p class="dim">${esc(A.showId(C.session.email))}${p.university_email ? ' · <span class="tag g">University email</span>' : ""}</p>`;
@@ -138,7 +138,7 @@
       bindRoles(); if (role) bindAsk(role);
       if ($("form")) onForm((v) => {
         if ((v.name.match(/\p{L}/gu) || []).length < 3) return "Write your full name.";
-        const w = driver ? { profile: { college: p.college, year: p.year } } : A.readWho(role, v), bad = w.error || (driver ? "" : badWho(role, v)); if (bad) return bad;
+        const w = driver ? { profile: { ...(p.role ? { role: p.role } : {}), college: p.college, year: p.year } } : A.readWho(role, v), bad = w.error || (driver ? "" : badWho(role, v)); if (bad) return bad;
         const asked = !first && !p.seen_as;
         const b = $("form .main"); b.disabled = true;
         C.saveProfile({ name: A.text(v.name, 60), ...w.profile }).then(() => { draft.role = draft.name = ""; toast(first ? "Welcome, " + C.profile.name.split(" ")[0] : "Saved"); if (first) go(); else location.hash = asked && !driver ? "#feedback?saved" : edit ? "#me" : C.rooms() ? "#groups" : "#home"; }).catch((e) => { b.disabled = false; $(".err").textContent = C.say(e); });
