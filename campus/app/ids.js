@@ -141,7 +141,7 @@
     A.askId = async () => {
       const K = "pantnagar-id", day = new Date().toDateString(); if (!student() || document.querySelector("dialog[open]")) return;
       try { if (localStorage.getItem(K) === day) return; } catch { return; }
-      let m; try { m = await A.idState(); } catch { return; } if (!m || !["none", "no"].includes(m.state) || document.querySelector("dialog[open]") || (location.hash && location.hash !== "#home")) return;
+      let m; try { m = await A.idState(); } catch { return; } if (!m || !["none", "no"].includes(m.state) || A.gate() || document.querySelector("dialog[open]") || (location.hash && location.hash !== "#home")) return;
       try { localStorage.setItem(K, day); } catch { /* asked again next time */ }
       const d = document.createElement("dialog"); d.className = "sheet"; d.setAttribute("aria-labelledby", "sheet-h");
       d.innerHTML = `<span class="found big2 t-o">${icon("house")}</span><h2 id="sheet-h" tabindex="-1" autofocus>${m.state === "no" ? "Your ID needs another look" : "Which hostel are you in?"}</h2><p>${m.state === "no" ? esc(m.why || "Please send it again.") : "Add your student ID once, and your hostel group opens. Women's groups have only women, men's groups only men."}</p><a class="btn main wide" href="#id">Add my student ID</a><button class="btn wide">Later</button>`;
