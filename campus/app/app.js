@@ -814,7 +814,7 @@
   // when it is opened from its icon (or, on Android, from a link after installing: Android then opens the app by itself).
   // Open without installing: emergency numbers and safety. A computer uses the app in the browser as before.
   A.isApp = installed; A.haveApp = false;
-  const needsApp = (screen) => web && !returning && (ANDROID || IOS) && !installed() && !["help", "safety"].includes(screen);
+  const needsApp = (screen) => web && !(returning && IOS) && (ANDROID || IOS) && !installed() && !["help", "safety"].includes(screen);
   const canInstall = () => web && !installed() && !!installer;   // on a computer
   const install = async () => { if (!installer) return false; const i = installer; installer = null; await i.prompt(); return (await i.userChoice).outcome === "accepted"; };
   // Leads from the browser into the installed Android app.
@@ -825,11 +825,11 @@
   const since = Date.now(), WAIT = 40000; let at = arrived.nochrome && viaChrome ? "nochrome" : "", ticking = 0;
   const MENU = "Tap <b>\u22ee</b> at the top right, then <b>Add to Home screen</b>, then <b>Install</b>.";
   const androidPage = () => {
-    const have = A.haveApp || at === "done", [label, words] = have ? ["Open the app", "It is on your phone."] : { "": ["Install now", ""], wait: ["Getting ready\u2026", `Chrome needs up to 30 seconds the first time. Keep this page open.<br><br>Do not want to wait? ${MENU}`], menu: ["", MENU], putting: ["Installing\u2026", "This takes a few seconds."], nochrome: ["Get Chrome", "The app installs with Google Chrome. Get it, then open this link in Chrome."] }[at];
-    app.innerHTML = `<div class="gate getapp"><div class="in"><img src="logo-poster-192.png" alt="" width="112" height="112"><h1 tabindex="-1">Pantnagar Campus</h1>${label ? `<button class="btn main" data-get${["wait", "putting"].includes(at) && !have ? " disabled" : ""}>${label}</button>` : ""}<p class="tell" role="status">${words}</p>${at === "nochrome" ? '<button class="plain" data-copy>Copy the link</button>' : ""}</div><a class="small" href="#help">Emergency numbers</a></div>`;
+    const back = returning && !!A.cloud.session, have = back || A.haveApp || at === "done", [label, words] = have ? ["Open the app", `${back ? "You are logged in. " : ""}Tap the <b>Pantnagar</b> icon on your home screen.`] : { "": ["Install now", returning ? esc(A.cloud.error) : ""], wait: ["Getting ready\u2026", `Chrome needs up to 30 seconds the first time. Keep this page open.<br>Or tap <b>\u22ee</b> at the top right, then <b>Add to Home screen</b>, then <b>Install</b>.`], menu: ["", MENU], putting: ["Installing\u2026", "This takes a few seconds."], nochrome: ["Get Chrome", "The app installs with Google Chrome. Get it, then open this link in Chrome."] }[at];
+    app.innerHTML = `<div class="gate hills getapp">${A.view("dawn", false, true).back}${A.view("dawn", false, true).front}<div class="mark"><img src="logo-poster-192.png" alt=""></div><div class="in"><h1 tabindex="-1">Pantnagar Campus</h1><p>One app for Pantnagar</p>${label ? `<button class="btn main" data-get${["wait", "putting"].includes(at) && !have ? " disabled" : ""}>${label}</button>` : ""}<p class="tell" role="status">${words}</p>${at === "nochrome" && !have ? '<button class="plain" data-copy>Copy the link</button>' : ""}<p class="small"><a href="#help">Emergency numbers</a></p></div></div>`;
     const c = $("[data-copy]"), b = $("[data-get]"); if (c) c.onclick = () => copyLink(c);
     if (b) b.onclick = async () => {
-      if (have) { intoApp(); return; }
+      if (have) { if (back) window.close(); intoApp(); return; }
       if (at === "nochrome") { location.href = "https://play.google.com/store/apps/details?id=com.android.chrome"; return; }
       // If Chrome opens, this page goes to the back and the next line is never seen.
       if (viaChrome) { location.href = inChrome(true); setTimeout(() => { if (!document.hidden) step("nochrome"); }, 1800); return; }
@@ -851,6 +851,10 @@
   };
   S.getapp = () => (IOS ? iosPage() : androidPage());
   if (ANDROID && web && !installed() && navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then((l) => { if (l.length) { A.haveApp = true; if (needsApp(where[0])) S.getapp(); } }).catch(() => {});
+  // The login window of Chrome is closed and the app is in front again: go on with the login that was made there.
+  const again = () => { if (!document.hidden && A.cloud.elsewhere()) location.reload(); };
+  document.addEventListener("visibilitychange", again); addEventListener("focus", again); addEventListener("storage", again);
+  { const m = matchMedia("(display-mode: standalone)"); if (web && m.addEventListener) m.addEventListener("change", () => go()); }
   const invite = () => share("Pantnagar Campus", `Exam dates, tuk-tuks, fees, a campus market and more, in one app for Pantnagar. Free, made by students.\n${location.href.split(/[?#]/)[0]}`);
   // Why to install, shown where it helps. "Later" keeps it away for two days.
   const LATER = "pantnagar-app:v1:install-later";

@@ -108,3 +108,11 @@ test("without a login nothing reaches the server but the question which ways to 
   for (const f of ["entry.js", "who.js", "cloudui.js"]) assert.doesNotMatch(text(f), /guardian|अभिभावक/);
   assert.equal([...text("cloudui.js").matchAll(/C\.signIn\(/g)].length, 1, "one way to Google, behind the question");
 });
+
+test("a Google login that lands at the first address is handed on to the app that began it", () => {
+  const w = { location: { protocol: "https:", href: "", search: "" }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, URL, URLSearchParams, crypto: globalThis.crypto };
+  w.window = w; vm.createContext(w); for (const f of ["logic.js", "who.js", "entry.js", "cloud.js"]) vm.runInContext(text(f), w);
+  const on = w.CampusApp.handOn, first = "https://teerthasrirathod.github.io/gbpuat-pantnagar-digital-twin/app/", next = "https://pantnagar-io.github.io/Campus-App/app/";
+  assert.equal(on(first + "?code=a%2Bb#x", ""), next + "?code=a%2Bb"); assert.equal(on(first + "?error=access_denied", ""), next + "?error=access_denied");
+  assert.equal(on(first + "?code=ab", "secret"), "", "it began here"); assert.equal(on(first, ""), ""); assert.equal(on(next + "?code=ab", ""), "", "never in a circle");
+});

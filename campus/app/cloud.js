@@ -12,6 +12,11 @@
   let cfg = null, renewing = null;
   C.isId = (s) => UUID.test(String(s));
   C.here = () => location.href.split(/[?#]/)[0];
+  // The address that Supabase falls back to is the first one. A login that began at the organisation's address then lands at the first one,
+  // where the one-time secret is missing. So it is handed on, with the code; without the secret, which only the right app has, the code is worth nothing.
+  // Not needed any more once Supabase lists the organisation's address (Authentication, URL Configuration), and harmless then.
+  A.handOn = (href, fresh) => { const u = new URL(href), q = u.searchParams; return u.hostname === "teerthasrirathod.github.io" && !fresh && (q.has("code") || q.has("error")) ? "https://pantnagar-io.github.io/Campus-App/app/" + u.search : ""; };
+  const secretOf = () => { const v = read(VER); return v && v.s && Date.now() - v.at < 9e5 ? v.s : ""; };
   C.uid = () => (C.session ? C.session.uid : "");
 
   const config = async () => { if (!cfg) { const v = await (await fetch("../tuktuk/config.json", { cache: "no-cache" })).json(); if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(v.supabaseUrl) && !/^http:\/\/localhost/.test(v.supabaseUrl)) throw new Error("setup"); cfg = v; } return cfg; };
@@ -49,18 +54,21 @@
   C.signIn = async (have) => {
     if (have) C.sayYes(false); else if (!C.saidYes()) throw new Error("age first");
     const c = await config(), secret = b64(crypto.getRandomValues(new Uint8Array(48))), hash = b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))));
-    write(VER, secret); write(BACK, location.hash);
+    write(VER, { s: secret, at: Date.now() }); write(BACK, location.hash);
     location.href = `${c.supabaseUrl}/auth/v1/authorize?` + new URLSearchParams({ provider: "google", redirect_to: C.here(), code_challenge: hash, code_challenge_method: "s256", prompt: "select_account" });
   };
+  // Logged in from another window of the same browser, for example the one that Chrome opened for Google.
+  C.elsewhere = () => !C.session && !!read(KEY);
   // Called once when the page opens. Resolves when it is known whether sign-in is available and who is here.
   C.start = async ({ installed }) => {
+    const on = A.handOn(location.href, secretOf()); if (on) { location.replace(on); return new Promise(() => {}); }
     const q = new URLSearchParams(location.search), code = q.get("code"), bad = q.get("error_description") || q.get("error");
     if (!code && !C.session) C.sayYes(false);   // said by somebody who then left without an account
     if (code || bad) {
       const back = read(BACK) || ""; history.replaceState(null, "", C.here() + (/^#[\w/-]*/.test(back) ? back : ""));
       if (bad) C.error = /denied/i.test(bad) ? "Sign-in was cancelled." : "Google sign-in did not work. Try again.";
       else {
-        const secret = read(VER); write(VER, null);
+        const secret = secretOf(); write(VER, null);
         try { keep(await plain("/auth/v1/token?grant_type=pkce", { method: "POST", body: { auth_code: code, code_verifier: secret || "" } })); C.on = true; write(ON, true); } catch (e) { C.error = e.offline ? "No internet. Try again." : "Sign-in did not finish. Try again."; }
       }
     }

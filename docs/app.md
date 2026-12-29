@@ -73,6 +73,8 @@ What a guest chooses, such as exams and finished topics, stays on the phone and 
 | `pantnagar-io.github.io/Campus-App/` | The one to share. The bare address opens the app; `/#fly`, `/#walk` and `/#shop=…` open the 3D campus |
 | `teerthasrirathod.github.io/gbpuat-pantnagar-digital-twin/app/` | Where the app began. Older links, QR codes and installed apps point here |
 
+**Google login:** Supabase sends people back to the first address unless the other one is in its list (Authentication, URL Configuration, Redirect URLs). The first address hands such a login on to the second (`A.handOn` in `cloud.js`).
+
 A browser treats them as two apps: logins, installed icons and alerts belong to one address. **So the old one must keep working, with the same version.** The [`pages`](../.github/workflows/pages.yml) workflow publishes the first. The second is a copy of the same files in the repository `teerthasrirathod/teerthasrirathod.github.io`, folder `gbpuat-pantnagar-digital-twin/`, and has to be copied again after each publish (the `gh-pages` branch of this repository is exactly what to copy). Do not rename or move that repository, and do not make a new one called `gbpuat-pantnagar-digital-twin`: either would break the old links.
 
 Changing the address again, for example to a domain of our own, means that people log in and install once more. Plan it as one move.
