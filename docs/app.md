@@ -54,14 +54,16 @@ Shared by all: `logic.js` (records on the phone and calculations), `cloud.js` (e
 
 ## Without an account
 
-The screens in `A.OPEN` (`entry.js`) open for everybody; `#guest` lists them. Everything else shows the welcome screen, also a new screen that nobody added to the list. Before you add one, check that it works without a login, sends nothing about the guest to our server (the crash alarm sends only which screen broke, without a person), and shows no person who uses the app. `tools/entry.test.mjs` holds the list a second time, on purpose.
+In the installed app and on a computer, the screens in `A.OPEN` (`entry.js`) open for everybody; `#guest` lists them. Everything else shows the welcome screen, also a new screen that nobody added to the list. Before you add one, check that it works without a login, sends nothing about the guest to our server (the crash alarm sends only which screen broke, without a person), and shows no person who uses the app. `tools/entry.test.mjs` holds the list a second time, on purpose.
 
 What a guest chooses, such as exams and finished topics, stays on the phone and is still there after they make an account.
 
 ## Installing and alerts
 
-- Android with Chrome: an install button. Other Android browsers are sent to Chrome. **iPhone: Apple allows no install button**, so the app shows where to tap; check those steps when a new iOS comes out.
-- The app asks to install at moments when it helps: after a message, after joining a group, after an order list (`A.moment` in `app.js`, the words in `A.MOMENTS` in `logic.js`). At most once a day; after "Not now" that reason rests for a week; after three times it stops.
+- **A phone that opens the link in a browser sees only the install page** (`S.getapp` in `app.js`, since 29 December 2026). The app itself runs from its icon; on Android a link also opens the installed app. Emergency numbers and safety stay open without installing. A computer uses the app in the browser.
+- Android: one button, "Install now", and no animation. Chrome allows its install question only after one tap and about 30 seconds on the page, so an early tap waits and says so. Other Android browsers are sent to Chrome.
+- **iPhone: Apple allows no install button**, so the page shows where to tap (`film.js`); check those steps when a new iOS comes out. A link on an iPhone always opens the browser, also when the app is installed: Apple gives pages no way to know or to switch.
+- On a computer the app asks to install at moments when it helps (`A.moment` in `app.js`, the words in `A.MOMENTS` in `logic.js`). At most once a day; after "Not now" that reason rests for a week; after three times it stops.
 - Alerts are off until a person turns them on. They come for messages, posts in the person's groups and notices. They do **not** come for "your order is ready": shops have no way to say so yet. On iPhone alerts work only in the installed app.
 
 ## Two addresses

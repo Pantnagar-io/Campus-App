@@ -778,18 +778,17 @@
   };
 
   // --- Landing page: what a person sees who opens the link in a browser ------------------------------------------
-  // Installed, or a classmate's shared outline or offer: straight in. Otherwise: what this is, and one Install button.
   // With "Desktop site" on, Chrome does not say Android: phone-size.js has noticed the finger and the tall screen.
   const UA = navigator.userAgent, ANDROID = /Android/i.test(UA) || !!window.PHONE_AS_DESKTOP, IOS = /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
   const INAPP = /; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\//i.test(UA), installed = () => ["standalone", "fullscreen", "minimal-ui"].some((m) => matchMedia(`(display-mode: ${m})`).matches) || navigator.standalone === true;
-  const STEPS = (list) => `<ol class="steps">${list.map((x) => `<li>${x}</li>`).join("")}</ol>`;
   // On Android only Google Chrome is sure to make a real app. Other browsers (Firefox, Edge, Opera, Brave, phone makers' own,
   // Samsung's on other phones) often put a mere shortcut on the home screen, even when they offer to "install".
   const BRANDS = navigator.userAgentData && navigator.userAgentData.brands, CHROME = !INAPP && !navigator.brave && (BRANDS && BRANDS.length ? BRANDS.some((b) => b.brand === "Google Chrome") : A.isChrome(UA));
   const viaChrome = ANDROID && !IOS && !CHROME;
   // The same screen in Chrome. The part after # cannot travel in such a link, so it goes as ?go= and is put back on arrival.
   const inChrome = (install) => { const here = location.href.split(/[?#]/)[0], go = location.hash.slice(1), q = new URLSearchParams({ ...(install ? { install: 1 } : {}), ...(A.goodScreen(go) ? { go } : {}) }).toString(), back = here + "?" + (install ? q + "&nochrome=1" : q); return `intent://${here.replace(/^https?:\/\//, "")}${q ? "?" + q : ""}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(back)};end`; };
-  const came = new URLSearchParams(location.search), arrived = { install: came.has("install"), nochrome: came.has("nochrome") };
+  const returning = /[?&](code|error)=/.test(location.search);   // from the Google login
+  const came = new URLSearchParams(location.search), arrived = { nochrome: came.has("nochrome") };
   if (came.has("install") || came.has("go")) { const g = came.get("go") || location.hash.slice(1); history.replaceState(null, "", location.pathname + (A.goodScreen(g) ? "#" + g : "")); }
   // Sign-in, account and the shared market (cloudui.js). Off until registering is enabled in Supabase.
   A.dropLocal = (id) => db.remove("offers", id);
@@ -810,61 +809,48 @@
   A.cloudScreens({ S, app, $, page, esc, ul, opts, icon, kindBar, shrink, share, toast, onForm, removeBtn, local: () => db.all("offers"), inapp: INAPP && !installed(), chrome: () => (IOS ? inSafari() : inChrome()), go: () => go(), more: () => `<h2>More</h2>${ul([["#news", "Notices", "News for everybody"], ["#more", "Everything else", "Certificates, library, tools to try"], ["#about", "What is real", "What works, and who makes this"], ["#backup", "Backup", "Save or move your lists"]].map(([h, t, x]) => link(h, t, x)).join(""))}<button class="btn" data-install hidden>Install the app</button>` });
   // Leaves the browser inside Instagram and the like. Works from about iOS 17; older ones copy the link.
   const inSafari = () => "x-safari-" + location.href;
-  // Apple gives web pages no install button, so this shows the exact taps for the browser in use. From version 26,
-  // Safari keeps Share behind the three dots.
-  function guide(title, steps, after, film) {
-    const box = document.createElement("dialog"); box.id = "guide"; box.setAttribute("aria-labelledby", "guide-h");
-    if (film) box.className = "filmed"; box.innerHTML = `${film ? "" : '<img src="logo-poster-192.png" alt="" width="76" height="76">'}<h2 id="guide-h" tabindex="-1" autofocus>${title}</h2>${film ? "<div data-film></div>" : ""}<ol>${steps.map((x) => `<li><span>${x}</span></li>`).join("")}</ol>${after}<button class="btn" data-x>Close</button>`;
-    document.body.append(box); box.onclose = () => box.remove(); $("[data-x]", box).onclick = () => box.close(); box.showModal(); if (film) A.playFilm($("[data-film]", box), film); return box;
-  }
-  const iosGuide = () => {
-    const pic = (d) => `<svg class="ios" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-    const SHARE = pic('<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>'), DOTS = pic('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>'), PLUS = pic('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>');
-    const chrome = /CriOS/.test(UA), other = /FxiOS|EdgiOS|OPiOS|OPT\//.test(UA), stuck = INAPP || /GSA\//.test(UA) || !/Safari\//.test(UA), v = +(/Version\/(\d+)/.exec(UA) || [])[1] || 0;
-    const add = [`Scroll down and tap <b>Add to Home Screen</b> ${PLUS}`, "Tap <b>Add</b> at the top right"];
-    const steps = stuck ? ["Tap <b>Open in Safari</b> below", "Tap <b>Install the app</b> there"]
-      : chrome ? [`Tap <b>Share</b> ${SHARE} at the top, beside the address`, ...add] : other ? [`Open the browser menu and tap <b>Share</b> ${SHARE}`, ...add]
-      : v >= 26 ? [`Tap the <b>three dots</b> ${DOTS} next to the address bar`, `Tap <b>Share</b> ${SHARE}`, ...add] : [`Tap <b>Share</b> ${SHARE} in the Safari bar`, ...add];
-    const box = guide(stuck ? "Open it in Safari first" : "Install on iPhone", steps, stuck ? `<a class="btn main" href="${esc(inSafari())}">Open in Safari</a><button class="btn" data-copy>Nothing opens? Copy the link</button>` : `<p>Then open <b>Pantnagar</b> from your home screen${A.cloud.session ? " and log in once more with the same number and PIN" : ""}.</p><p class="dim">${!chrome && !other && v >= 26 ? "Do you already see Share? Then skip step 1. " : ""}Not in the list? Tap <b>View More</b> or scroll to the end.</p>`, stuck ? "inapp" : chrome ? "ioschrome" : other ? "iosother" : v >= 26 ? "safari26" : "safari");
-    // An arrow towards the button that has to be tapped first: Safari's is at the bottom, Chrome's at the top.
-    if (!stuck && !other && !/iPad|Macintosh/.test(UA)) { box.classList.add(chrome ? "to-top" : v >= 26 ? "to-right" : "to-mid"); box.insertAdjacentHTML("beforeend", '<i class="point" aria-hidden="true"></i>'); }
-    const c = $("[data-copy]", box); if (c) c.onclick = async () => { const u = location.href.split(/[?#]/)[0]; try { await navigator.clipboard.writeText(u); c.textContent = "Copied. Now open Safari"; } catch { c.outerHTML = `<input readonly aria-label="Link" value="${esc(u)}">`; } };
-  };
-  // Installing: Chrome's own question where it exists, otherwise the exact taps.
-  const canInstall = () => web && !installed() && !A.haveApp && (!!installer || IOS || ANDROID);
-  const OLD = '<p class="dim">Already have a Pantnagar icon that opens in a browser? That is only a shortcut. Hold it, tap <b>Remove</b>, then install.</p>';
-  const chromeGuide = (none) => {
-    const box = guide(none ? "Chrome did not open" : "Install it with Chrome", none ? ["Get Chrome from the Play Store", "Open this page in Chrome", "Tap <b>Install the app</b>"] : ["Open this page in Chrome", "Tap <b>Install the app</b> there", "Log in with the same number or email"],
-      `<p>Other browsers often add only a shortcut, not the real app.</p>${none ? '<a class="btn main" href="https://play.google.com/store/apps/details?id=com.android.chrome">Get Chrome</a>' : `<a class="btn main" href="${esc(inChrome(true))}">Open in Chrome</a>`}<button class="btn" data-copy>Copy the link</button>${OLD}${none ? "" : '<p class="dim">Nothing opens? <a href="https://play.google.com/store/apps/details?id=com.android.chrome">Get Chrome</a>, or copy the link and paste it there.</p>'}`, none ? "" : "tochrome");
-    const c = $("[data-copy]", box); c.onclick = async () => { const u = location.href.split("?")[0]; try { await navigator.clipboard.writeText(u); c.textContent = "Copied. Paste it in Chrome"; } catch { c.outerHTML = `<input readonly aria-label="Link" value="${esc(u)}">`; } };
-  };
-  // In a browser tab although the app is on this phone: a thin line at the top leads back into the app. Without the app it installs it.
+  // --- The install page --------------------------------------------------------------------------------------------
+  // A phone that opens the link in a browser sees this page and nothing else of the app: one button. The app itself runs only
+  // when it is opened from its icon (or, on Android, from a link after installing: Android then opens the app by itself).
+  // Open without installing: emergency numbers and safety. A computer uses the app in the browser as before.
   A.isApp = installed; A.haveApp = false;
-  const intoApp = () => { const u = location.href.split(/[?#]/)[0].replace(/^https?:\/\//, ""), g = location.hash.slice(1); location.href = `intent://${u}${A.goodScreen(g) ? "?" + new URLSearchParams({ go: g }) : ""}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`; setTimeout(() => { if (!document.hidden) toast("Close this tab and open Pantnagar from your home screen."); }, 1600); };
-  const tabLine = () => {
-    let b = document.getElementById("tabline"); const on = web && !installed() && !INAPP && (ANDROID || IOS) && !!A.cloud.session && !document.querySelector(".gate"); if (!on) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement("button"); b.id = "tabline"; b.type = "button"; app.before(b); }
-    b.innerHTML = A.haveApp ? "<span>You are in the browser</span><b>Open the app</b>" : "<span>Full screen, with message alerts</span><b>Install the app</b>"; b.onclick = () => (A.haveApp ? intoApp() : install());
+  const needsApp = (screen) => web && !returning && (ANDROID || IOS) && !installed() && !["help", "safety"].includes(screen);
+  const canInstall = () => web && !installed() && !!installer;   // on a computer
+  const install = async () => { if (!installer) return false; const i = installer; installer = null; await i.prompt(); return (await i.userChoice).outcome === "accepted"; };
+  // Leads from the browser into the installed Android app.
+  const intoApp = () => { const u = location.href.split(/[?#]/)[0].replace(/^https?:\/\//, ""), g = location.hash.slice(1); location.href = `intent://${u}${A.goodScreen(g) ? "?" + new URLSearchParams({ go: g }) : ""}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`; setTimeout(() => { if (!document.hidden) toast("Open Pantnagar from your home screen."); }, 1600); };
+  const copyLink = async (b) => { const u = location.href.split(/[?#]/)[0]; try { await navigator.clipboard.writeText(u); b.textContent = "Copied"; } catch { b.outerHTML = `<input readonly aria-label="Link" value="${esc(u)}">`; } };
+  // Android. Chrome gives its install question only after one tap and about 30 seconds on the page (web.dev/articles/install-criteria).
+  // So a tap that comes too early waits here and says so. `at`: "" | wait | menu | putting | done | nochrome.
+  const since = Date.now(), WAIT = 40000; let at = arrived.nochrome && viaChrome ? "nochrome" : "", ticking = 0;
+  const MENU = "Tap <b>\u22ee</b> at the top right, then <b>Add to Home screen</b>, then <b>Install</b>.";
+  const androidPage = () => {
+    const have = A.haveApp || at === "done", [label, words] = have ? ["Open the app", "It is on your phone."] : { "": ["Install now", ""], wait: ["Getting ready\u2026", `Chrome needs up to 30 seconds the first time. Keep this page open.<br><br>Do not want to wait? ${MENU}`], menu: ["", MENU], putting: ["Installing\u2026", "This takes a few seconds."], nochrome: ["Get Chrome", "The app installs with Google Chrome. Get it, then open this link in Chrome."] }[at];
+    app.innerHTML = `<div class="gate getapp"><div class="in"><img src="logo-poster-192.png" alt="" width="112" height="112"><h1 tabindex="-1">Pantnagar Campus</h1>${label ? `<button class="btn main" data-get${["wait", "putting"].includes(at) && !have ? " disabled" : ""}>${label}</button>` : ""}<p class="tell" role="status">${words}</p>${at === "nochrome" ? '<button class="plain" data-copy>Copy the link</button>' : ""}</div><a class="small" href="#help">Emergency numbers</a></div>`;
+    const c = $("[data-copy]"), b = $("[data-get]"); if (c) c.onclick = () => copyLink(c);
+    if (b) b.onclick = async () => {
+      if (have) { intoApp(); return; }
+      if (at === "nochrome") { location.href = "https://play.google.com/store/apps/details?id=com.android.chrome"; return; }
+      // If Chrome opens, this page goes to the back and the next line is never seen.
+      if (viaChrome) { location.href = inChrome(true); setTimeout(() => { if (!document.hidden) step("nochrome"); }, 1800); return; }
+      if (!installer) { step("wait"); return; }
+      if (await install()) { step("putting"); setTimeout(() => { if (at === "putting") step("done"); }, 20000); } else step("");
+    };
   };
-  if (ANDROID && web && !installed() && navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then((l) => { if (l.length) { A.haveApp = true; bindInstall(); tabLine(); } }).catch(() => {});
-  const install = async () => {
-    // If Chrome opens, this page goes to the back and the guide is never seen.
-    if (viaChrome) { location.href = inChrome(true); setTimeout(() => { if (!document.hidden && !document.querySelector("dialog[open]")) chromeGuide(); }, 1200); return; }
-    if (installer) { const i = installer; installer = null; await i.prompt(); return; }
-    if (IOS) iosGuide(); else guide("Install the app", ["Tap <b>\u22ee</b> at the top right of Chrome", "Tap <b>Add to Home screen</b>, then <b>Install</b>"], `<p class="dim">Already installed? Open <b>Pantnagar</b> from your home screen.</p>${OLD}`, "chrome");
+  const step = (x) => {
+    at = x; clearInterval(ticking); if (needsApp(where[0])) S.getapp();
+    if (x === "wait") ticking = setInterval(() => { if (installer) step(""); else if (Date.now() - since > WAIT) step("menu"); }, 500);
   };
-  // Sent here from another browser to install.
-  const arrive = () => {
-    // On an iPhone inside Instagram or Facebook nothing can be installed, so the way out is shown at once, one time a day.
-    if (IOS && INAPP && web) { const K = "pantnagar-app:v1:out", d = new Date().toDateString(); try { if (localStorage.getItem(K) === d) return; localStorage.setItem(K, d); } catch { /* shown again */ } iosGuide(); return; }
-    // The first visit in a browser without an install button of its own: how to install is shown at once, one time.
-    if (web && !installed() && !arrived.install && (IOS || viaChrome)) { const K = "pantnagar-app:v1:shown-how"; let seen; try { seen = localStorage.getItem(K); if (!seen) localStorage.setItem(K, "1"); } catch { seen = "1"; } if (!seen) setTimeout(() => { if (!document.querySelector("dialog[open]") && !document.hidden && !A.haveApp) (IOS ? iosGuide : chromeGuide)(); }, 1500); return; }
-    if (!arrived.install || installed() || !web) return;
-    if (viaChrome) { if (arrived.nochrome) chromeGuide(true); return; }
-    if (!ANDROID) return;
-    const box = guide("One more tap", ["Tap <b>Install the app</b>", "Open <b>Pantnagar</b> from your home screen", "Log in with the same number or email"], `<button class="btn main" data-go>Install the app</button>${OLD}`);
-    $("[data-go]", box).onclick = () => { box.close(); install(); };
+  // iPhone and iPad. Apple gives web pages no install button, so the taps are shown for the browser in use. From version 26,
+  // Safari keeps Share behind the three dots.
+  const iosPage = () => {
+    const pad = /iPad|Macintosh/.test(UA), chrome = /CriOS/.test(UA), other = /FxiOS|EdgiOS|OPiOS|OPT\//.test(UA), stuck = INAPP || /GSA\//.test(UA) || !/Safari\//.test(UA), v = +(/Version\/(\d+)/.exec(UA) || [])[1] || 0;
+    const film = stuck ? "inapp" : chrome ? "ioschrome" : other ? "iosother" : v >= 26 ? "safari26" : "safari", signed = !!A.cloud.session;
+    app.innerHTML = `<div class="gate getapp ios${stuck ? " out" : ""}"><div class="in"><h1 tabindex="-1">${stuck ? "Open it in Safari first" : `Install on your ${pad ? "iPad" : "iPhone"}`}</h1><div data-film></div><ol class="unseen">${A.FILMS[film].map((f) => `<li>${f[3]}</li>`).join("")}</ol>${stuck ? `<a class="btn main" href="${esc(inSafari())}">Open in Safari</a><button class="plain" data-copy>Nothing opens? Copy the link</button>` : `<p class="tell">Installed already? Open <b>Pantnagar</b> from your home screen${signed ? " and log in there once" : ""}.</p>`}</div><a class="small" href="#help">Emergency numbers</a>${stuck || other || pad ? "" : `<i class="point ${chrome ? "up" : v >= 26 ? "right" : ""}" aria-hidden="true"></i>`}</div>`;
+    A.playFilm($("[data-film]"), film); const c = $("[data-copy]"); if (c) c.onclick = () => copyLink(c);
   };
+  S.getapp = () => (IOS ? iosPage() : androidPage());
+  if (ANDROID && web && !installed() && navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then((l) => { if (l.length) { A.haveApp = true; if (needsApp(where[0])) S.getapp(); } }).catch(() => {});
   const invite = () => share("Pantnagar Campus", `Exam dates, tuk-tuks, fees, a campus market and more, in one app for Pantnagar. Free, made by students.\n${location.href.split(/[?#]/)[0]}`);
   // Why to install, shown where it helps. "Later" keeps it away for two days.
   const LATER = "pantnagar-app:v1:install-later";
@@ -874,7 +860,7 @@
     box.innerHTML = `<section class="put"><div class="mini" aria-hidden="true">${"<i></i>".repeat(5)}<img src="logo-poster-192.png" alt=""><i></i><i></i></div><div><h2>Know when someone messages you</h2><p>Install the app and turn on alerts. It opens full screen, and exam dates open without internet.</p><button class="btn main" data-install>Install the app</button><button class="plain" data-no>Later</button></div></section>`;
     $("[data-no]", box).onclick = () => { try { localStorage.setItem(LATER, String(Date.now() + 1728e5)); } catch { /* shown again next time */ } box.innerHTML = ""; }; bindInstall();
   };
-  const bindInstall = () => { for (const b of document.querySelectorAll("[data-install]")) { b.hidden = !canInstall(); b.onclick = install; if (viaChrome) b.textContent = "Install with Chrome"; } };
+  const bindInstall = () => { for (const b of document.querySelectorAll("[data-install]")) { b.hidden = !canInstall(); b.onclick = install; } };
   A.install = { bind: bindInstall };
   // The moments (A.MOMENTS). In a browser: install. In the app with alerts off: turn them on. It waits until the person has
   // stopped typing and no other window is open, for three minutes at most.
@@ -887,7 +873,7 @@
       if (++n > 180 || !kind()) { clearInterval(waits); waits = 0; return; }
       calm = document.hidden || document.querySelector("dialog[open]") || document.activeElement && document.activeElement.matches("input, textarea") ? 0 : calm + 1; if (calm < 3) return;
       clearInterval(waits); waits = 0; const way = kind(), [t, x] = M[way](name && esc(String(name).slice(0, 40)));
-      note("shown"); const d = A.sheet(`<h2>${t}</h2><p>${x}</p><button class="btn main wide" data-yes>${way === "app" ? (viaChrome ? "Install with Chrome" : "Install the app") : "Turn on alerts"}</button><button class="btn wide" data-no>Not now</button>`);
+      note("shown"); const d = A.sheet(`<h2>${t}</h2><p>${x}</p><button class="btn main wide" data-yes>${way === "app" ? "Install the app" : "Turn on alerts"}</button><button class="btn wide" data-no>Not now</button>`);
       $("[data-no]", d).onclick = () => { note("no"); d.close(); }; $("[data-yes]", d).onclick = (e) => { if (way === "app") { d.close(); install(); } else A.alertsOn(e.currentTarget, () => d.close()); };
     }, 1000);
   };
@@ -914,11 +900,10 @@
     where = f ? [a, b || ""] : ["home", ""];
     document.getElementById("pick").hidden = true;
     app.onclick = null; app.classList.remove("chatting");
-    const first = A.gate();
+    const gate = A.gate(), first = needsApp(a) ? S.getapp : gate;
     if (first) first(); else (f || S.home)(b, new URLSearchParams(query));
     showDock(!first && !(a === "teamchat" || ((a === "chats" || a === "groups" || a === "shop" || (a === "market" && b !== "new")) && b)));
     scrollTo(0, 0);
-    tabLine();
     if (go.ran && !(f === S.find && document.activeElement && document.activeElement.matches("input"))) { const h = $("h1"); if (h) h.focus({ preventScroll: true }); }
     go.ran = true;
   }
@@ -934,12 +919,11 @@
     if (!still) app.animate([{ transform: `translateX(${way ? 22 : -22}px)`, opacity: 0.5 }, { transform: "none", opacity: 1 }], { duration: 150, easing: "cubic-bezier(.2,.8,.3,1)" });
   };
   let installer = null;
-  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; bindInstall(); const b = $("[data-put]"); if (b && !b.innerHTML) putCard(b); });
-  addEventListener("appinstalled", () => { installer = null; bindInstall(); toast("Installed. Open Pantnagar from your home screen."); });
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; bindInstall(); if (at === "wait" || at === "menu") step(""); const b = $("[data-put]"); if (b && !b.innerHTML) putCard(b); });
+  addEventListener("appinstalled", () => { installer = null; bindInstall(); if (needsApp(where[0])) step("done"); else toast("Installed. Open Pantnagar from your home screen."); });
   addEventListener("hashchange", move);
-  const known = () => [A.cloud.on, !!A.cloud.session, !!A.cloud.mustAgree, !!A.cloud.askAge, !!(A.cloud.profile && A.cloud.profile.ready), ...["role", "admin", "confirmed", "listed"].map((k) => A.cloud.profile && A.cloud.profile[k])].join(), before = known(), returning = /[?&](code|error)=/.test(location.search);
+  const known = () => [A.cloud.on, !!A.cloud.session, !!A.cloud.mustAgree, !!A.cloud.askAge, !!(A.cloud.profile && A.cloud.profile.ready), ...["role", "admin", "confirmed", "listed"].map((k) => A.cloud.profile && A.cloud.profile[k])].join(), before = known();
   if (returning) app.innerHTML = '<p style="padding:40vh 0;text-align:center">Signing in…</p>'; else go();
-  arrive();
   // The ways to log in may have changed since the last visit: draw them again, unless someone is already typing.
   const ways = () => !!A.cloud.ways.google + "," + !!A.cloud.ways.password, shown = ways();
   if (web) A.cloud.start({ installed: installed() }).then(() => { if (returning || known() !== before || (ways() !== shown && !A.cloud.session && !$("form"))) go(); });
