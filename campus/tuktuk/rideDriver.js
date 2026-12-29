@@ -83,13 +83,15 @@
     const two = (hi, en) => `${hi}<small lang="en">${en}</small>`, act = (id, hi, en, cls = "") => `<button class="tt-big ${cls}" data-a="${id}">${hi} <small lang="en">${en}</small></button>`;
     const way = (r) => `<div class="tt-way"><div><small>यहाँ से / From</small><b>${esc(r.from.name)}</b></div><div><small>यहाँ तक / To</small><b>${esc(r.to.name)}</b></div></div>`;
     const rider = (r) => `<div class="tt-who"><span class="tt-face" aria-hidden="true">${esc(first(r.rider && r.rider.name)[0].toUpperCase())}</span><span><b>${esc(first(r.rider && r.rider.name))}</b><small>${r.rider && r.rider.rating ? `★ ${Number(r.rider.rating).toFixed(1)} · ` : ""}${r.people} लोग / ${r.people === 1 ? "person" : "people"}</small></span></div>`;
-    const more = (r) => `<div class="tt-act"><button class="stop" data-a="cancel">रद्द करें / Cancel</button><button data-a="report">शिकायत / Report</button></div>`;
+    const more = (stop) => `<div class="tt-quiet">${stop ? '<button class="stop" data-a="cancel">रद्द करें / Cancel</button>' : ""}<button data-a="report">शिकायत / Report</button></div>`;
+    // A slide for the hand, and below it a plain button for those who cannot slide.
+    const slide = (id, hi, en) => `<div class="tt-slide" data-slide="${id}" aria-hidden="true"><i>${I.go}</i><span>${hi}<small lang="en">${en}</small></span></div><div class="tt-foot" style="margin-bottom:0"><button data-a="${id}" aria-label="${hi} / ${en}">या यहाँ दबाएँ / or tap here</button></div>`;
     const strip = '<button class="tt-gps" data-a="gps"><i class="tt-dot"></i><span data-gps></span></button>';
     const student = '<div class="tt-foot"><button data-a="student">छात्र हैं? / Student?</button></div>';
 
     function show() {
       if (S.gone) return;
-      offer(); netLine();
+      offer(); netLine(); top();
       const m = S.me;
       if (!signed() || S.out) { clear(); u.draw("login", `<h2>${two("टुक-टुक चलाएँ", "Drive a tuk-tuk")}</h2><p>पहले अपना खाता खोलें। मुफ़्त है।<br>First log in or make a driver's account. It is free.</p><a class="tt-big go" href="../app/#driver">लॉग इन करें <small lang="en">Log in</small></a>${student}`, acts); return; }
       if (!m) { if (S.off || S.msg) u.draw("retry" + S.msg, `<h2>${S.off ? two("इंटरनेट नहीं है", "No internet") : two("अभी नहीं खुला", "It did not open")}</h2><p>${S.off ? "डेटा या वाई-फ़ाई देखें। अपने आप फिर कोशिश होगी।<br>Check mobile data or Wi-Fi. It tries again by itself." : esc(S.msg)}</p>${act("again", "फिर कोशिश करें", "Try again")}`, acts); else u.wait(); return; }
@@ -99,25 +101,32 @@
       if (!S.known) { u.wait(); return; }
       if (S.duty && !here()) { clear(); u.draw("other", `<h2>${two("ड्यूटी दूसरे फ़ोन पर चालू है", "On duty on another phone")}</h2><p>एक समय में एक ही फ़ोन चलता है।<br>Only one phone can be on duty at a time.</p>${act("take", "इस फ़ोन पर चलाएँ", "Use this phone", "go")}`, acts); return; }
       if (inRide()) { ride(S.ride); paint(); return; }
-      map.setRoute(null); u.unmark("car");
-      if (S.duty) u.draw("duty", `${strip}<h2>${two("सवारी का इंतज़ार", "Waiting for a ride")}</h2><div class="tt-look"><i></i></div><p><b>यह पेज खुला रखें।</b> बंद करने पर या दूसरा ऐप खोलने पर सवारी नहीं मिलेगी।<br>Keep this page open. If you close it or open another app, you get no rides.</p><p class="err" data-awake hidden>स्क्रीन को खुद चालू रखें: फ़ोन की Settings, Display, Screen timeout।<br>This phone cannot keep the screen on by itself. Set a long screen timeout.</p><button class="tt-gps bad" data-a="sound" data-sound hidden style="margin:12px 0 0">घंटी के लिए एक बार दबाएँ / Tap once to hear the bell</button><p class="tt-facts"><span data-today></span></p><div class="tt-act"><button class="stop" data-a="off">ड्यूटी बंद करें / Go off duty</button></div>`, acts);
-      else u.draw("off" + S.ended + !!S.closed, `${S.ended ? '<p class="tt-cash err">ड्यूटी बंद हो गई, क्योंकि जगह नहीं आ रही थी। / Duty ended because your position stopped.</p>' : ""}<div class="tt-who" style="margin:0"><span><b>${esc(m.name)}</b><small data-today></small></span><span class="tt-plate">${esc(m.tag)}</span></div>${S.closed ? '<p class="tt-cash">बुकिंग अभी शुरू नहीं हुई है। शुरू होने पर यहाँ हरा बटन आएगा।<br>Booking is not open yet. The green button comes here when it opens.</p>' : act("on", "ड्यूटी चालू करें", "Go on duty", "go")}<p><b>ड्यूटी पर यह पेज खुला रखें। / Keep this page open on duty.</b></p><p class="dim">छात्र नक्शे पर एक खाली टुक-टुक देखते हैं, बिना नाम के। आपका नाम और नंबर उसी को दिखता है जिसकी सवारी आप लें।<br>Students see a free tuk-tuk on the map, without a name. Your name and number are shown only to the student whose ride you take.</p>${student}`, acts);
+      if (!box) { map.setRoute(null); u.unmark("car"); }
+      if (S.duty) u.draw("duty", `${strip}<h2>${two("सवारी का इंतज़ार", "Waiting for a ride")}</h2><div class="tt-look"><i></i></div><p><b>यह पेज खुला रखें। / Keep this page open.</b></p><div class="tt-more"><p style="margin-top:2px">बंद करने पर या दूसरा ऐप खोलने पर सवारी नहीं मिलेगी।<br>If you close it or open another app, you get no rides.</p></div><p class="err" data-awake hidden>स्क्रीन को खुद चालू रखें: फ़ोन की Settings, Display, Screen timeout।<br>This phone cannot keep the screen on by itself. Set a long screen timeout.</p><button class="tt-gps bad" data-a="sound" data-sound hidden style="margin:12px 0 0">घंटी के लिए एक बार दबाएँ / Tap once to hear the bell</button><div class="tt-quiet"><button class="stop" data-a="off">ड्यूटी बंद करें / Go off duty</button></div>`, acts);
+      else u.draw("off" + S.ended + !!S.closed, `${S.ended ? '<p class="tt-cash err" style="margin-top:0 !important">ड्यूटी बंद हो गई, क्योंकि जगह नहीं आ रही थी। / Duty ended because your position stopped.</p>' : ""}<div class="tt-who" style="margin:${S.ended ? "12px 0 0" : "0"}"><span><b>${esc(m.name)}</b></span><span class="tt-plate">${esc(m.tag)}</span></div>${S.closed ? '<p class="tt-cash">बुकिंग अभी शुरू नहीं हुई है। शुरू होने पर यहाँ हरा बटन आएगा।<br>Booking is not open yet. The green button comes here when it opens.</p>' : ""}<p><b>ड्यूटी पर यह पेज खुला रखें। / Keep this page open on duty.</b></p><p class="dim">छात्र नक्शे पर एक खाली टुक-टुक देखते हैं, बिना नाम के। नाम और नंबर उसी को दिखता है जिसकी सवारी आप लें।<br>Students see a free tuk-tuk on the map, without a name. Your name and number are shown only to the student whose ride you take.</p>${student}`, acts);
       paint();
     }
     const clear = () => { u.unmark(); map.setRoute(null); };
+    // What lies over the map: the round button that begins duty, and the strip with the next place.
+    function top() {
+      const ok = signed() && !S.out && S.me && S.me.state === "ok" && S.known, r = ok && here() && S.ride && ["accepted", "riding"].includes(S.ride.state) ? S.ride : null;
+      u.round(ok && !S.duty && !inRide() && !S.closed ? 'ड्यूटी<br>चालू करें<small lang="en">Go on duty</small>' : "", (b) => u.once(b, () => duty(true)));
+      u.strip(r ? `<strong data-far>…</strong><span>${esc((r.state === "riding" ? r.to : r.from).name)}<small>${r.state === "riding" ? "छात्र को यहाँ उतारें / Drop the student here" : "छात्र यहाँ है / The student is here"}</small></span>` : "");
+      const pill = u.$("[data-pill]"); pill.style.visibility = ok ? "" : "hidden"; if (S.today) pill.textContent = "आज / Today: " + S.today.filter((x) => x.state === "done").length;
+    }
     function apply(m) {
       u.draw("apply" + (m.note || ""), `<h2>${two("टुक-टुक चलाना शुरू करें", "Start driving")}</h2>${m.note ? `<p class="tt-cash">${esc(m.note)}</p>` : ""}<label>आपका नाम / Your name<input name="name" maxlength="40" autocomplete="name"></label><label>टुक-टुक नंबर / Tuk-tuk number<input name="tag" maxlength="14" autocomplete="off" autocapitalize="characters" placeholder="UK06 TA 1234"></label><p class="err" role="alert" data-e></p>${act("apply", "मंज़ूरी के लिए भेजें", "Send for approval", "go")}<p>छात्र सवारी तय होने पर आपका पहला नाम और नंबर देखते हैं।<br>Students see your first name and number once a ride is agreed.</p>${student}`, acts);
       const n = u.$("[name=name]"), t = u.$("[name=tag]"); if (n && !n.dataset.f) { n.dataset.f = 1; n.value = m.name || kept.get("name") || ""; t.value = m.tag || opt.auto || kept.get("tag") || ""; }
     }
     function ride(r) {
-      const st = r.state, k = `${r.id}/${st}`, min = (t) => `<div class="tt-min"><span data-min></span><small data-unit></small></div>`;
-      if (st === "accepted") u.draw(k, `${strip}<div class="tt-head"><h2>${two("छात्र के पास जाएँ", "Go to the student")}</h2>${min()}</div>${way(r)}${rider(r)}${act("arrived", "मैं पहुँच गया", "I have arrived", "go")}${more(r)}`, acts);
-      else if (st === "arrived") { u.draw(k, `<h2>${two("छात्र से 4 अंक का कोड पूछें", "Ask the student for the 4-digit code")}</h2><div class="tt-dots" aria-live="polite" aria-label="कोड / Code">${"<i></i>".repeat(4)}</div><p class="err" role="alert" data-e style="text-align:center;min-height:1.4em;margin:0 0 8px"></p><div class="tt-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-k="${n}">${n}</button>`).join("")}<span></span><button data-k="0">0</button><button data-k="x" aria-label="मिटाएँ / Delete">${I.back}</button></div>${rider(r)}${more(r)}`, acts); for (const b of u.sheet.querySelectorAll("[data-k]")) b.onclick = () => digit(b.dataset.k); }
-      else if (st === "riding") u.draw(k, `${strip}<div class="tt-head"><h2>${two("सवारी चल रही है", "To " + esc(r.to.name))}</h2>${min()}</div>${rider(r)}<p class="tt-cash">${CASH}</p>${act("end", "सवारी पूरी हुई", "End the ride", "go")}<div class="tt-foot"><button data-a="report">शिकायत / Report a problem</button></div>`, acts);
+      const st = r.state, k = `${r.id}/${st}`;
+      if (st === "accepted") { u.draw(k, `${strip}<h2>${two("छात्र के पास जाएँ", "Go to the student")}</h2><div class="tt-more">${rider(r)}</div>${slide("arrived", "मैं पहुँच गया", "I have arrived")}<div class="tt-more">${more(true)}</div>`, acts); u.slide(u.$("[data-slide]"), () => R.arrived(r.id)); }
+      else if (st === "arrived") { u.draw(k, `<h2>${two("छात्र से 4 अंक का कोड पूछें", "Ask the student for the 4-digit code")}</h2><div class="tt-dots" aria-live="polite" aria-label="कोड / Code">${"<i></i>".repeat(4)}</div><p class="err" role="alert" data-e style="text-align:center;min-height:1.4em;margin:0 0 8px"></p><div class="tt-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-k="${n}">${n}</button>`).join("")}<span></span><button data-k="0">0</button><button data-k="x" aria-label="मिटाएँ / Delete">${I.back}</button></div>${rider(r)}${more(true)}`, acts); for (const b of u.sheet.querySelectorAll("[data-k]")) b.onclick = () => digit(b.dataset.k); }
+      else if (st === "riding") { u.draw(k, `${strip}<h2>${two("सवारी चल रही है", "To " + esc(r.to.name))}</h2><div class="tt-more">${rider(r)}<p class="tt-cash">${CASH}</p></div>${slide("end", "सवारी पूरी हुई", "End the ride")}<div class="tt-more">${more()}</div>`, acts); u.slide(u.$("[data-slide]"), () => R.end(r.id)); }
       else if (st === "done") { u.draw(k, `<h2>${two("नकद लें", "Take the cash")}</h2><p class="tt-cash">${CASH}</p><h3 style="text-align:center">${esc(first(r.rider && r.rider.name))} कैसे थे? / How was the student?</h3><div class="tt-stars"></div>${act("rate", "हो गया, अगली सवारी", "Done, next ride", "go")}<div class="tt-foot"><button data-a="report">शिकायत / Report a problem</button></div>`, acts); const b = u.$(".tt-stars"); if (b && !b.children.length) { S.stars = 0; u.stars(b, (n) => { S.stars = n; }); } }
       else { const s = r.cancelled_by === "student", t = !s && r.cancelled_by !== "driver"; u.draw(k, `<h2>${t ? two("सवारी बंद हो गई", "The ride was closed") : s ? two("छात्र ने रद्द किया", "The student cancelled") : two("सवारी रद्द", "Ride cancelled")}</h2>${s && r.why ? `<p class="tt-cash" lang="en">${esc(r.why)}</p>` : ""}<p>${S.duty ? "आप ड्यूटी पर हैं, अगली सवारी आएगी।<br>You are still on duty. The next ride comes here." : ""}</p>${act("close", "ठीक है", "OK", "go")}${s ? '<div class="tt-foot"><button data-a="report">शिकायत / Report a problem</button></div>' : ""}`, acts); }
       if (!OPEN.has(st)) { map.setRoute(null); u.unmark("car"); return; }
-      const g = st === "riding" ? r.to : r.from, [x, z] = u.xz(g); u.unmark("car", "goal"); u.mark("goal", { kind: "pin", cls: st === "riding" ? "" : "from", x, z, tag: st === "arrived" ? "" : g.name });
+      const g = st === "riding" ? r.to : r.from, [x, z] = u.xz(g); u.unmark("car", "goal"); if (st === "arrived") { u.mark("goal", null); map.setRoute(null); } else u.mark("goal", { kind: "end", cls: (st === "riding" ? "goal " : "") + (S.fix && z > S.fix.z ? "dn" : "up"), x, z });
       if (S.routed !== k) { S.routed = k; S.at = ""; look(true); }
     }
     function digit(k) {
@@ -135,14 +144,16 @@
 
     // --- The offer covers everything, whatever was open ---
     let box = null;
+    const offerMap = (o) => { const g = u.xz(o.from); map.setPadding(70, innerWidth > 760 ? 0 : innerHeight - box.getBoundingClientRect().top); map.fit(S.fix ? [[S.fix.x, S.fix.z], g] : [g]); };
     function offer() {
       const o = S.offer, left = Math.ceil((offerEnd - Date.now()) / 1000);
-      if (!o || left <= 0 || !here() || (S.ride && OPEN.has(S.ride.state))) { if (box) { box.remove(); box = null; } return; }
+      if (!o || left <= 0 || !here() || (S.ride && OPEN.has(S.ride.state))) { if (box) { box.remove(); box = null; u.root.classList.remove("offering"); if (!inRide()) { u.mark("goal", null); map.setRoute(null); } u.layout(); look(true); } return; }
       if (!box || box.dataset.id !== String(o.id)) {
         if (box) box.remove();
         const d = S.fix ? u.road(S.fix, o.from) : null;
-        box = u.el(`<section class="tt-offer" role="alertdialog" aria-modal="true" aria-label="नई सवारी / New ride"><div class="top"><div class="tt-ring"><svg viewBox="0 0 94 94" aria-hidden="true"><circle cx="47" cy="47" r="41" fill="none" stroke="#17152e33" stroke-width="9"/><circle data-r cx="47" cy="47" r="41" fill="none" stroke="#17152e" stroke-width="9" stroke-dasharray="257.600"/></svg><span data-s></span></div><h2>${two("नई सवारी", "New ride")}</h2><a class="tt-sos" href="tel:112" style="margin-left:auto" aria-label="Emergency: call 112">112</a></div><div class="big"><div>${d == null ? "?" : TT.metres(d)}<small>छात्र तक / to the student</small></div><div>${Number(o.people)}<small>लोग / ${o.people === 1 ? "person" : "people"}</small></div></div>${way(o)}<p><b>${esc(first(o.rider && o.rider.name))}</b>${o.rider && o.rider.rating ? ` ★ ${Number(o.rider.rating).toFixed(1)}` : ""}${o.km ? ` · सवारी / ride ${Number(o.km).toFixed(1)} km` : ""}<br><b>${CASH}</b></p><div class="end">${act("yes", "हाँ, लूँगा", "Accept", "go")}<button class="no" data-a="no">नहीं / Refuse</button></div></section>`);
-        box.dataset.id = o.id; u.root.append(box);
+        box = u.el(`<section class="tt-offer" role="alertdialog" aria-modal="true" aria-label="नई सवारी / New ride"><div class="top"><button class="tt-x" data-a="no" aria-label="नहीं / Refuse">${I.x}</button><h2>${two("नई सवारी", "New ride")}</h2><div class="tt-ring"><svg viewBox="0 0 94 94" aria-hidden="true"><circle cx="47" cy="47" r="41" fill="none" stroke="var(--t-soft)" stroke-width="10"/><circle data-r cx="47" cy="47" r="41" fill="none" stroke="var(--t-ring,#0c6b43)" stroke-width="10" stroke-dasharray="257.600"/></svg><span data-s></span></div></div><div class="big">${d == null ? "?" : TT.etaMin(d, 0) + " मिनट"}<small>${d == null ? "" : TT.metres(d) + " · "}छात्र तक / to the student</small></div>${way(o)}<p><b>${o.km ? `${Number(o.km).toFixed(1)} km की सवारी / ride` : "सवारी / Ride"} · ${Number(o.people)} लोग / ${o.people === 1 ? "person" : "people"}</b><br>${esc(first(o.rider && o.rider.name))}${o.rider && o.rider.rating ? ` ★ ${Number(o.rider.rating).toFixed(1)}` : ""}</p><p><b>${CASH}</b></p>${act("yes", "हाँ, लूँगा", "Accept", "go")}</section>`);
+        { const g = u.xz(o.from); u.mark("goal", { kind: "end", cls: S.fix && g[1] > S.fix.z ? "dn" : "up", x: g[0], z: g[1], tag: o.from.name }); map.setRoute(S.fix ? geo.route(S.fix.x, S.fix.z, ...g) : null, g); }
+        box.dataset.id = o.id; u.root.append(box); u.root.classList.add("offering"); offerMap(o);
         const say = (yes) => async () => { TT.sound.wake(); const id = o.id; for (const b of box.querySelectorAll("button")) b.disabled = true; try { await R.answer(id, yes); refused = id; if (S.offer && S.offer.id === id) S.offer = null; } catch (e) { if (e.code === "offline") { u.toast("इंटरनेट नहीं। फिर दबाएँ। / No internet. Tap again."); if (box) for (const b of box.querySelectorAll("button")) b.disabled = false; return; } refused = id; S.offer = null; u.toast(e.code === "gone" ? "यह सवारी चली गई। / This ride is gone." : u.say(e) || "नहीं हुआ। / That did not work."); } show(); };
         box.querySelector("[data-a=yes]").onclick = say(true); box.querySelector("[data-a=no]").onclick = say(false); box.querySelector("[data-a=yes]").focus({ preventScroll: true });
       }
@@ -154,15 +165,16 @@
     const GPS = { ok: "जगह सही आ रही है / Position is good", find: "जगह खोज रहे हैं… / Looking for your position…", no: "लोकेशन की इजाज़त नहीं। यहाँ दबाएँ। / No permission for the position. Tap here.", off: "फ़ोन की लोकेशन बंद है। चालू करें। / Location is off on this phone. Switch it on.", rough: "जगह साफ़ नहीं। खुले आसमान के नीचे जाएँ। / Position not exact. Go under open sky.", out: "आप पंतनगर से बाहर हैं। / You are outside Pantnagar.", none: "इस फ़ोन में GPS नहीं है। / This phone has no GPS." };
     function paint() {
       if (S.gone) return;
-      const old = S.fix && Date.now() - S.fix.t > 600e3 && S.gps === "ok", g = u.$(".tt-gps[data-a=gps]"); if (g) { g.classList.toggle("bad", !["ok", "find"].includes(S.gps) || !!old); u.text("[data-gps]", old ? "GPS रुक गया है। फ़ोन को खुले में रखें। / GPS has stopped." : GPS[S.gps] || GPS.find); }
+      const old = S.fix && Date.now() - S.fix.t > 600e3 && S.gps === "ok", g = u.$(".tt-gps[data-a=gps]"); if (g) { const bad = !["ok", "find"].includes(S.gps) || !!old; g.classList.toggle("bad", bad); g.hidden = !bad && inRide(); u.text("[data-gps]", old ? "GPS रुक गया है। फ़ोन को खुले में रखें। / GPS has stopped." : GPS[S.gps] || GPS.find); }
       const a = u.$("[data-awake]"), s = u.$("[data-sound]"); if (a) a.hidden = S.awake; if (s) s.hidden = TT.sound.ready();
-      if (S.today) u.text("[data-today]", "आज / Today: " + N(S.today.filter((r) => r.state === "done").length));
+      top();
       const r = S.ride; if (!r || !S.fix || !["accepted", "riding"].includes(r.state)) return;
-      const to = r.state === "riding" ? r.to : r.from, d = u.road(S.fix, to); u.text("[data-min]", d < 40 ? "यहीं" : TT.etaMin(d, 0)); u.text("[data-unit]", d < 40 ? "here" : "मिनट / min · " + TT.metres(d));
-      const at = Math.round(S.fix.x / 40) + "," + Math.round(S.fix.z / 40); if (S.at !== at) { S.at = at; map.setRoute(geo.route(S.fix.x, S.fix.z, ...u.xz(to)).p); }
+      const to = r.state === "riding" ? r.to : r.from, d = u.road(S.fix, to); u.text("[data-far]", d < 40 ? "यहीं / Here" : TT.metres(d));
+      const at = Math.round(S.fix.x / 40) + "," + Math.round(S.fix.z / 40); if (S.at !== at) { S.at = at; map.setRoute(geo.route(S.fix.x, S.fix.z, ...u.xz(to)), u.xz(to)); }
     }
     const netLine = () => u.net(navigator.onLine === false || !S.live ? (inRide() ? "इंटरनेट नहीं। सवारी चलती रहेगी। / No internet. The ride goes on." : "इंटरनेट नहीं। नई सवारी नहीं आएगी। / No internet. No new rides come.") : "");
     function look(force) {
+      if (box && S.offer) { offerMap(S.offer); return; }
       const f = S.fix, r = S.ride && OPEN.has(S.ride.state) ? S.ride : null; if (!f && !r) return;
       if (f && r && r.state !== "arrived") { if (force || !map.userMoved()) map.fit([[f.x, f.z], u.xz(r.state === "riding" ? r.to : r.from)]); } else { const [x, z] = f ? [f.x, f.z] : u.xz(r.from); map.focus(force ? { x, z, dist: 900 } : { x, z }); }
     }
@@ -188,7 +200,7 @@
       aim() { if (S.fix || S.ride) look(true); else u.toast("पहले ड्यूटी चालू करें। / Go on duty first."); },
       tick() { offer(); paint(); netLine(); u.layout(); if (Date.now() - retry > ((S.me && S.me.state) === "waiting" ? 20e3 : 6e3) && signed() && (!S.me || S.me.state === "waiting" || (S.closed && Date.now() - retry > 30e3))) { retry = Date.now(); who(); } },
       seen(on) { if (!on) { S.hid = Date.now(); return; } work(); if (here() && S.hid && Date.now() - S.hid > 20e3) u.toast("पेज बंद था, इसलिए जगह रुक गई थी। इसे खुला रखें। / Your position stopped while this page was away. Keep it open.", 8000); },
-      stop() { S.gone = true; if (stopWatch) stopWatch(); if (watching) watching.G.clearWatch(watching.id); TT.awake(false); if (box) box.remove(); },
+      stop() { S.gone = true; if (stopWatch) stopWatch(); if (watching) watching.G.clearWatch(watching.id); TT.awake(false); if (box) box.remove(); u.root.classList.remove("offering"); },
     };
   };
 })();
