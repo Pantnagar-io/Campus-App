@@ -230,4 +230,6 @@
     };
   };
   TT.rides = TT.createRides();
+  // A driver's account is only for driving: it sees neither the student's side nor the rest of the app (campus/app/cloudui.js does the same there).
+  TT.onlyDrives = () => { try { const p = JSON.parse(localStorage.getItem("pantnagar-app:v1:profile")); return !!(p && p.year === "Driver" && !p.admin && localStorage.getItem(KEY)); } catch { return false; } };
 })();

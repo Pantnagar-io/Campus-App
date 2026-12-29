@@ -22,7 +22,9 @@
     // The iPhone keeps an installed app apart from Safari, so the person logs in once more there. This mark (no name, no number)
     // travels with it, and the installed app then opens at "Log in", not at "Create account".
     A.gate = () => { if (C.session && !document.cookie.includes(HERE)) document.cookie = HERE + ";path=" + location.pathname + ";max-age=31536000;SameSite=Lax" + (location.protocol === "https:" ? ";Secure" : ""); return gate(); };
-    const gate = () => (!C.on ? null : !C.session ? (A.guestMay(location.hash, S) ? ((ways.at = "hello"), null) : S.login) : ["#help", "#about"].includes(location.hash) ? null : !C.profile && !C.saidYes() ? S.noprofile : !(C.profile && C.profile.ready) ? (C.saidYes() ? S.me : S.agenew) : C.mustAgree ? S.agree : A.mustAskOnce() ? S.ageonce : null);
+    const gate = () => (!C.on ? null : !C.session ? (A.guestMay(location.hash, S) ? ((ways.at = "hello"), null) : S.login) : ["#help", "#about"].includes(location.hash) ? null : !C.profile && !C.saidYes() ? S.noprofile : !(C.profile && C.profile.ready) ? (C.saidYes() ? S.me : S.agenew) : C.mustAgree ? S.agree : A.mustAskOnce() ? S.ageonce : onlyDrives() ? (/^#me\b/.test(location.hash) ? S.drivesme : S.driver) : null);
+    // A driver's account is only for driving: every screen of the app leads to the tuk-tuk page, except their own account.
+    const onlyDrives = () => C.profile.year === "Driver" && !C.profile.admin;
     const DRIVER = "Driver", DUTY = "../tuktuk/#driver", keepDriver = (name, tag) => { try { const w = (k, x) => localStorage.setItem("tuktuk-" + k, JSON.stringify(x)); w("role", "driver"); if (name) w("name", name); if (tag) w("tag", tag); } catch { /* typed again on the driver page */ } };
     // Welcome, then one question at a time. `ways.at`: hello, enter, young, or a step of WAY[ways.way]. The age and the yes to the
     // terms are one step ("age", drawn by A.askAge in entry.js) and come before everything else.
@@ -118,7 +120,11 @@
         return "";
       });
     };
-    S.driver = () => { keepDriver(C.profile && C.profile.name); location.replace(DUTY); };
+    S.driver = () => { keepDriver(C.profile && C.profile.name); app.innerHTML = '<p style="padding:40vh 0;text-align:center">एक मिनट… / One moment…</p>'; location.replace(DUTY); };
+    S.drivesme = () => {
+      page("मेरा खाता / My account", `<p><b>${esc(C.profile.name)}</b></p><a class="btn main wide" href="${DUTY}">टुक-टुक पर जाएँ / Go to the tuk-tuk</a><h2>सूचनाएँ / Notifications</h2><div data-switch></div><h2>खाता / Account</h2><div class="acts"><button class="btn" data-out>लॉग आउट / Sign out</button><button class="btn stop" data-del>Delete</button></div><p class="dim">Delete दबाने से खाता, कागज़ और नाम हमेशा के लिए मिट जाते हैं।<br>Delete removes your account and your papers for good.</p><p class="small"><a href="#help">Emergency numbers</a> · <a href="../privacy.html">Privacy policy</a> · <a href="../terms.html">Terms</a></p>`, "");
+      sw($("[data-switch]")); bindLeave();
+    };
     const draft = { role: "", name: "" };   // kept while somebody changes who they are
     const tail = (p) => `${p.admin ? '<h2>Running the app</h2><div class="two"><a class="btn main" href="#dashboard" style="margin:0">Dashboard</a><a class="btn" href="#surveys" style="min-height:58px">Surveys</a></div>' : ""}<h2>Notifications</h2><div data-switch></div>${p.role === "teacher" && p.confirmed && !p.admin ? '<a class="btn" href="#waiting">Confirm people</a>' : ""}<h2>Leave</h2><div class="acts"><button class="btn" data-out>Sign out</button><button class="btn stop" data-del>Delete</button></div><p class="dim">Delete removes your account, offers and messages for good. Exams and outlines on this phone stay.</p>${more()}`;
     S["me/edit"] = () => S.me("edit");
