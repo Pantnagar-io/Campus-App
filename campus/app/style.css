@@ -45,6 +45,8 @@ input[type=file] { padding: 8px; color: var(--dim); font-size: 16px; } ::file-se
 .two .btn { min-height: 58px; margin: 0; padding: 8px 10px; font-size: 18px; line-height: 1.1; }
 .head.slim:has(+ .offer.full), .head:has(+ .clip) { border-radius: 0; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; } .pills { display: grid; gap: 8px; }
+/* Share the app (spread.js): the message as it will arrive, and the poster as it will look. */
+.spread { white-space: pre-line; overflow-wrap: anywhere; } .poster { display: block; width: min(100%, 340px); height: auto; aspect-ratio: 9 / 16; margin: 14px auto 0; border-radius: 16px; background: #2a100b; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; } .chips button { min-height: 48px; padding: 6px 17px; border-radius: 99px; border: 0; background: var(--soft); font-weight: 600; } .chips [aria-pressed=true] { background: var(--ink); color: var(--bg); }
 .tabs { display: flex; gap: 6px; overflow-x: auto; margin: 14px -20px 4px; padding: 4px 20px 10px; scrollbar-width: none; } .tabs button { flex: none; min-height: 46px; padding: 0 18px; border-radius: 99px; border: 0; background: var(--soft); font-weight: 640; } .tabs [aria-selected=true] { background: var(--ink); color: var(--bg); }
 .err { color: var(--stop); font-weight: 640; } .err:empty { display: none; }

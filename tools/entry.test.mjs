@@ -40,7 +40,7 @@ test("asking everybody once is switched off, and cannot be switched on without t
 
 test("guests: exactly these screens open without a login", () => {
   assert.ok(screens.size > 90, "the screens were found"); for (const k of A.OPEN) assert.ok(screens.has(k), k + " is a screen");
-  const open = ["#guest", "#help", "#safety", "#about", "#exams", "#fees", "#papers", "#study", "#library", "#hostels", "#hostels/tagore", "#colleges", "#colleges/cot?d=physics", "#sky", "#sun", "#old", "#campus", "#tag?i=T-1234",
+  const open = ["#guest", "#help", "#safety", "#about", "#exams", "#fees", "#papers", "#study", "#library", "#hostels", "#hostels/tagore", "#colleges", "#colleges/cot?d=physics", "#sky", "#sun", "#old", "#campus", "#tag?i=T-1234", "#share", "#share?l=en",
     "#learn", "#learn/TME322", "#learn/class?k=food&y=3", "#learn/read?c=AFTN311&t=0,1", "#learn/topic?c=X&t=0,0", "#learn/cards?c=X", "#learn/card?c=X", "#learn/test?c=X", "#learn/paper?c=X", "#learn/more?c=X", "#learn/studio", "#learn/edit?c=X", "#learn/add?c=X"];
   for (const h of open) assert.equal(may(h), true, h);
   assert.deepEqual([...screens].filter((k) => may("#" + k)).sort(), [...A.OPEN].sort(), "no other screen, and no screen that is added later by accident");
