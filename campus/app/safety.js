@@ -38,7 +38,7 @@
     S.safety = () => page("Safety", `<h2 style="margin-top:8px">Call for help</h2>${calls(A.HELP)}
       <h2>The rules</h2><ul class="rules"><li><b>No ragging.</b> Harassing juniors in messages or groups is ragging too.</li><li><b>No photos of people.</b> Photos are only for things in the market and for documents in Study.</li><li><b>No personal information.</b> Yours or anyone else's: phone, ID, room, OTP, bank.</li><li><b>No money in advance.</b> Meet in a public place on campus, see it, then pay.</li><li><b>Your real name.</b> Nobody writes here without a name.</li></ul>
       <h2>If someone troubles you</h2><ul class="rules"><li><b>Block.</b> Open the chat, tap the three dots, then Block.</li><li><b>Report.</b> Same place, or hold the message in a group.</li><li><b>Keep the proof.</b> Take a screenshot before you delete anything.</li><li><b>Blackmail with photos?</b> Do not pay. Call 1930, or 181 if you are a woman.</li></ul>
-      <h2>What we can see</h2><p>Messages are encrypted on the way, not end to end. The people who hold the database key could read them. The team's screens do not show your private messages.</p><p>Made by students. Not an official university service.</p><a class="btn wide" href="../privacy.html">Privacy policy</a>`, live() ? "#me" : "#home");
+      <h2>What we can see</h2><p>Messages are encrypted on the way, not end to end. The people who hold the database key could read them. The team's screens do not show private messages. They are opened only for a report, a fault or the law.</p><p>Made by students. Not an official university service.</p><a class="btn wide" href="../privacy.html">Privacy policy</a>`, live() ? "#me" : "#home");
 
     // The team's side.
     S.reports = async () => {

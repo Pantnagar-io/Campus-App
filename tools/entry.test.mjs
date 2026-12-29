@@ -116,3 +116,9 @@ test("a Google login that lands at the first address is handed on to the app tha
   assert.equal(on(first + "?code=a%2Bb#x", ""), next + "?code=a%2Bb"); assert.equal(on(first + "?error=access_denied", ""), next + "?error=access_denied");
   assert.equal(on(first + "?code=ab", "secret"), "", "it began here"); assert.equal(on(first, ""), ""); assert.equal(on(next + "?code=ab", ""), "", "never in a circle");
 });
+
+test("private messages: registering, the Safety page and the privacy policy say the same, in English and Hindi", () => {
+  const say = "The team's screens do not show private messages. They are opened only for a report, a fault or the law.", policy = fs.readFileSync(path.join(dir, "../legal/privacy.html"), "utf8");
+  for (const [where, t] of [["entry.js", A.AGE_SAY.en.deal[1][1]], ["safety.js", text("safety.js")], ["privacy.html", policy]]) assert.ok(t.includes(say), where);
+  assert.match(A.AGE_SAY.hi.deal[1][1], /निजी संदेश नहीं दिखते.*शिकायत, खराबी या कानून/); assert.doesNotMatch(policy, /cannot read private messages/i);
+});
