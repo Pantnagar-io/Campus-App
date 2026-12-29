@@ -375,6 +375,11 @@ test("sun and moon stand where they really are over Pantnagar", () => {
   const full = A.moonAt(at("2026-12-24T07:00:00")), dark = A.moonAt(at("2026-08-12T23:00:00")); assert.ok(full.lit > 0.98, full.lit); assert.ok(dark.lit < 0.02, dark.lit);
   const m = A.shadow(90, 10), n = A.shadow(180, 45); assert.ok(m[0] < -5 && Math.abs(m[1]) < 0.01, "morning shadows fall west"); assert.ok(Math.abs(n[1] + 1) < 0.01, "at noon they fall north");
 });
+test("the weather page shows the time in India, whatever the other files add", () => {
+  const at = (s) => A.clock(Date.parse(s + "+05:30")), sun = A.sunTimes(Date.parse("2026-12-30T12:00+05:30"));
+  assert.equal(at("2026-12-30T07:06"), "7:06 am"); assert.equal(at("2026-12-30T00:05"), "12:05 am"); assert.equal(at("2026-12-30T17:24"), "5:24 pm");
+  assert.match(A.clock(sun.rise), /^7:\d\d am$/); assert.match(A.clock(sun.set), /^5:\d\d pm$/);
+});
 test("weather is read hour by hour and never made up", () => {
   const A = box.CampusApp, n = 48, time = Array.from({ length: n }, (_, i) => new Date(Date.parse("2026-12-25T00:00Z") + i * 36e5).toISOString().slice(0, 16)), fill = (f) => Array.from({ length: n }, (_, i) => f(i));
   const hourly = { time, temperature_2m: fill((i) => i), relative_humidity_2m: fill(() => 80), precipitation: fill(() => 0), weather_code: fill((i) => (i < 10 ? 45 : 61)), cloud_cover: fill(() => 50), visibility: fill((i) => (i === 3 ? null : 200)), wind_speed_10m: fill(() => 5), wind_direction_10m: fill(() => 350) };
