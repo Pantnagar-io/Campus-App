@@ -67,6 +67,14 @@ create table private.ride_reports (
 );
 create index ride_reports_by on private.ride_reports (by);
 
+-- The switch for the whole booking. Off until the owner turns it on; while it is off, only the owner and the testers can use it.
+create table private.ride_switch (one boolean primary key default true check (one), on_ boolean not null default false);
+insert into private.ride_switch default values;
+create table private.ride_testers (person uuid primary key references public.profiles (id) on delete cascade, at timestamptz not null default now());
+alter table private.ride_switch enable row level security;
+alter table private.ride_testers enable row level security;
+revoke all on private.ride_switch, private.ride_testers from public, anon, authenticated;
+
 alter table private.ride_drivers enable row level security;   -- no policies: only the functions below
 alter table private.rides enable row level security;
 alter table private.ride_offers enable row level security;
@@ -98,6 +106,11 @@ end $$;
 create function private.ride_stars(who uuid, drives boolean) returns numeric language sql stable security definer set search_path = '' as $$
   select case when count(*) >= 3 then round(avg(s), 1) end from (select driver_stars s from private.rides where drives and driver = who union all select rider_stars from private.rides where not drives and student = who) x where s is not null $$;
 
+-- May this person book or drive now: the switch is on, or they are the owner or a tester.
+create function private.ride_admits(who uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.ride_switch s where s.on_) or exists (select 1 from private.ride_testers x where x.person = who)
+    or exists (select 1 from public.team t join public.profiles p on p.id = t.person where t.person = who and t.owner and p.admin and not p.blocked) $$;
+
 -- What one of the two people may see of a ride. The code only for the student, the position only while the ride is open and fresh.
 create function private.ride_json(r private.rides, me uuid) returns jsonb language sql volatile security definer set search_path = '' as $$
   select jsonb_build_object('id', r.id, 'state', r.state, 'from', jsonb_build_object('name', r.from_name, 'lat', r.from_lat, 'lng', r.from_lng), 'to', jsonb_build_object('name', r.to_name, 'lat', r.to_lat, 'lng', r.to_lng),
@@ -124,17 +137,17 @@ create function private.ride_tell(who uuid, what text, about text) returns void 
 begin if exists (select 1 from public.push_subs s where s.person = who) then perform private.push_out(what, about, 0); end if; end $$;
 
 -- Moving on ----------------------------------------------------------------------------------------------------
--- Old things go: a position after 2 minutes of silence, duty after 15, points 24 hours after the end, a ride after 90 days (not while a report is open).
+-- Who may not drive now goes off duty, after the ride that is running. Old things go: a position after 2 minutes of silence, duty after 15, points 24 hours after the end, a ride after 90 days (not while a report is open).
 create function private.ride_old() returns boolean language sql volatile security definer set search_path = '' as $$
   select exists (select 1 from private.ride_drivers d where d.lat is not null and d.at <= clock_timestamp() - interval '2 minutes')
-    or exists (select 1 from private.ride_drivers d where d.duty and d.at <= clock_timestamp() - interval '15 minutes' and not exists (select 1 from private.rides r where r.driver = d.person and r.ended_at is null))
+    or exists (select 1 from private.ride_drivers d where d.duty and (d.at <= clock_timestamp() - interval '15 minutes' or not private.ride_admits(d.person)) and not exists (select 1 from private.rides r where r.driver = d.person and r.ended_at is null))
     or exists (select 1 from private.rides r where r.from_lat is not null and r.ended_at <= clock_timestamp() - interval '24 hours')
     or exists (select 1 from private.rides r where r.ended_at <= clock_timestamp() - interval '90 days' and not exists (select 1 from private.ride_reports x where x.ride = r.id and x.closed_at is null)) $$;
 create function private.ride_clean() returns void language plpgsql security definer set search_path = '' as $$
 declare t timestamptz := clock_timestamp();
 begin
   update private.ride_drivers set lat = null, lng = null, heading = null, speed = null where lat is not null and at <= t - interval '2 minutes';
-  update private.ride_drivers d set duty = false, phone = '' where d.duty and d.at <= t - interval '15 minutes' and not exists (select 1 from private.rides r where r.driver = d.person and r.ended_at is null);
+  update private.ride_drivers d set duty = false, phone = '', lat = null, lng = null, heading = null, speed = null where d.duty and (d.at <= t - interval '15 minutes' or not private.ride_admits(d.person)) and not exists (select 1 from private.rides r where r.driver = d.person and r.ended_at is null);
   update private.rides set from_lat = null, from_lng = null, to_lat = null, to_lng = null where from_lat is not null and ended_at <= t - interval '24 hours';
   delete from private.rides r where r.ended_at <= t - interval '90 days' and not exists (select 1 from private.ride_reports x where x.ride = r.id and x.closed_at is null);
 end $$;
@@ -149,14 +162,15 @@ begin
   -- Two seconds more than the driver sees, for a slow connection.
   update private.ride_offers set state = 'late' where state = 'open' and until + interval '2 seconds' <= t;
   update private.rides set state = 'nobody', ended_at = t where state = 'searching' and asked_at + interval '3 minutes' <= t;
+  update private.rides set state = 'cancelled', cancelled_by = 'team', ended_at = t where state = 'searching' and not private.ride_admits(student);   -- booking was switched off
   update private.rides set state = 'cancelled', cancelled_by = 'time', ended_at = t where state in ('accepted', 'arrived') and coalesce(arrived_at, accepted_at) <= t - interval '1 hour';
   update private.rides set state = 'done', ended_at = t where state = 'riding' and started_at <= t - interval '3 hours';
-  update private.ride_offers f set state = 'gone' where f.state = 'open' and not exists (select 1 from private.rides x where x.id = f.ride and x.state = 'searching');
+  update private.ride_offers f set state = 'gone' where f.state = 'open' and (not private.ride_admits(f.driver) or not exists (select 1 from private.rides x where x.id = f.ride and x.state = 'searching'));
   for r in select x.* from private.rides x where x.state = 'searching' and x.asked_at + interval '175 seconds' > t and not exists (select 1 from private.ride_offers f where f.ride = x.id and f.state = 'open') order by x.asked_at loop
     -- Free, approved, heard of in the last 2 minutes, and did not say no. Who let it pass comes last; a phone that is awake comes before one that is quiet; then the nearest.
     select v.person into d from private.ride_drivers v join public.profiles p on p.id = v.person
       cross join lateral (select count(*) filter (where f.state = 'no') no, count(*) filter (where f.state = 'late') late from private.ride_offers f where f.ride = r.id and f.driver = v.person) was
-      where v.state = 'ok' and v.duty and v.lat is not null and v.at > t - interval '2 minutes' and p.ready and not p.blocked and v.person <> r.student and was.no = 0 and was.late < 3
+      where v.state = 'ok' and v.duty and v.lat is not null and v.at > t - interval '2 minutes' and p.ready and not p.blocked and private.ride_admits(v.person) and v.person <> r.student and was.no = 0 and was.late < 3
         and not exists (select 1 from private.rides x where x.driver = v.person and x.ended_at is null) and not exists (select 1 from private.ride_offers f where f.driver = v.person and f.state = 'open')
         and not exists (select 1 from private.direct_blocks b where (b.by = v.person and b.who = r.student) or (b.by = r.student and b.who = v.person))
       order by was.late, v.at <= t - interval '45 seconds', private.ride_metres(v.lat, v.lng, r.from_lat, r.from_lng), v.person limit 1;
@@ -193,7 +207,7 @@ create or replace function public.delete_me() returns void language sql security
 $$;
 
 -- Clearing must also happen when nobody opens the tuk-tuk page: every opening of the app does it (last_seen), and the database's own clock
--- every minute where there is one (pg_cron comes with every plan). A failure here must never stop the app from opening.
+-- every minute where there is one (pg_cron, if this project has it). A failure here must never stop the app from opening.
 create function private.ride_tidy() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if private.ride_old() and pg_catalog.pg_try_advisory_xact_lock(20261230) then perform private.ride_clean(); end if;
@@ -234,7 +248,7 @@ begin
 end $$;
 
 create function private.ride_free(me uuid) returns setof private.ride_drivers language sql stable security definer set search_path = '' as $$
-  select d.* from private.ride_drivers d join public.profiles p on p.id = d.person where d.state = 'ok' and d.duty and d.lat is not null and d.at > now() - interval '2 minutes' and p.ready and not p.blocked and d.person <> me
+  select d.* from private.ride_drivers d join public.profiles p on p.id = d.person where d.state = 'ok' and d.duty and d.lat is not null and d.at > now() - interval '2 minutes' and p.ready and not p.blocked and d.person <> me and private.ride_admits(me) and private.ride_admits(d.person)
     and not exists (select 1 from private.rides r where r.driver = d.person and r.ended_at is null) $$;
 create function public.ride_quote(a jsonb, b jsonb) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := private.ride_me(false); f jsonb := private.ride_place(a); t jsonb := private.ride_place(b); m double precision;
@@ -249,8 +263,10 @@ declare me uuid := private.ride_me(false);
 begin return (select coalesce(jsonb_agg(jsonb_build_object('lat', x.a, 'lng', x.b, 'heading', null)), '[]') from (select round(d.lat::numeric, 3) a, round(d.lng::numeric, 3) b from private.ride_free(me) d order by 1, 2 limit 10) x); end $$;
 
 create function public.ride_ask(a jsonb, b jsonb, heads integer) returns jsonb language plpgsql security definer set search_path = '' as $$
-declare me uuid := private.ride_me(true); f jsonb := private.ride_place(a); t jsonb := private.ride_place(b); m double precision; now_ timestamptz;
+declare me uuid := private.ride_me(false); f jsonb; t jsonb; m double precision; now_ timestamptz;
 begin
+  if not private.ride_admits(me) and not exists (select 1 from private.rides r where r.student = me and r.ended_at is null) then perform private.ride_no('closed'); end if;
+  perform private.ride_me(true); f := private.ride_place(a); t := private.ride_place(b);
   m := private.ride_metres((f ->> 'lat')::double precision, (f ->> 'lng')::double precision, (t ->> 'lat')::double precision, (t ->> 'lng')::double precision);
   if m < 50 or heads is null or heads not between 1 and 4 then perform private.ride_no('place'); end if;
   perform private.ride_lock(); perform private.ride_move(); now_ := clock_timestamp();
@@ -334,6 +350,7 @@ create function private.ride_may_drive(me uuid) returns void language plpgsql st
 begin
   if exists (select 1 from public.profiles p where p.id = me and p.blocked) or exists (select 1 from private.ride_drivers d where d.person = me and d.state = 'stopped') then perform private.ride_no('blocked'); end if;
   if not exists (select 1 from private.ride_drivers d where d.person = me and d.state = 'ok') then perform private.ride_no('not_driver'); end if;
+  if not private.ride_admits(me) then perform private.ride_no('closed'); end if;
 end $$;
 create function public.ride_duty(yes boolean, device text) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare me uuid := private.ride_me(yes);
@@ -426,6 +443,32 @@ begin return jsonb_build_object('rides', (select count(*) from private.rides r w
 
 -- For the owner.
 create function private.ride_owner() returns void language plpgsql stable security definer set search_path = '' as $$ begin if not private.is_owner() then perform private.ride_no('not_allowed'); end if; end $$;
+-- The switch as it stands, and whether the person who asks may book or drive now.
+create function public.ride_open() returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin perform private.ride_me(false); return (select s.on_ from private.ride_switch s); end $$;
+create function public.ride_allowed() returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin return private.ride_admits(private.ride_me(false)); end $$;
+-- Off: rides that a driver has accepted go on to their end; who still searches is told at once, and who drives goes off duty.
+create function public.ride_set_open(yes boolean) returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.ride_owner(); perform private.ride_lock();
+  if yes is null then perform private.ride_no('failed'); end if;
+  update private.ride_switch set on_ = yes where on_ <> yes;
+  if found then perform private.note(case when yes then 'opened the tuk-tuk booking' else 'closed the tuk-tuk booking' end, ''); end if;
+  perform private.ride_move();
+  return yes;
+end $$;
+create function public.ride_testers() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin perform private.ride_owner(); return (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'at', x.at) order by x.at), '[]') from private.ride_testers x join public.profiles p on p.id = x.person); end $$;
+create function public.ride_set_tester(who uuid, yes boolean) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.ride_owner(); perform private.ride_lock();
+  if yes is null then perform private.ride_no('failed'); end if;
+  if not exists (select 1 from public.profiles p where p.id = who) then perform private.ride_no('gone'); end if;
+  if yes then insert into private.ride_testers (person) values (who) on conflict do nothing; else delete from private.ride_testers where person = who; end if;
+  if found then perform private.note(case when yes then 'made a tester of the tuk-tuk booking' else 'took back as a tester of the tuk-tuk booking' end, (select p.name from public.profiles p where p.id = who)); end if;
+  perform private.ride_move();
+end $$;
 create function public.ride_drivers() returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
   perform private.ride_owner();

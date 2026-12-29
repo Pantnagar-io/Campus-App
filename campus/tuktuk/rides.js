@@ -22,6 +22,7 @@
     terms: ["Open the Campus App once and say yes to the terms.", "एक बार कैंपस ऐप खोलें और शर्तों को हाँ कहें।"],
     profile: ["Something is missing. Fill in your name and details.", "कुछ बाकी है। अपना नाम और जानकारी भरें।"],
     place: ["Choose two different places on the campus, for 1 to 4 people.", "कैंपस पर दो अलग जगहें चुनें, 1 से 4 लोगों के लिए।"],
+    closed: ["Booking is not open yet.", "बुकिंग अभी शुरू नहीं हुई है।"],
     slow: ["Too many requests. Try again in an hour.", "बहुत बार पूछा गया। एक घंटे बाद कोशिश करें।"],
     riding: ["The ride has already begun.", "सवारी शुरू हो चुकी है।"],
     on_duty: ["You are on duty as a driver. End that first.", "आप ड्यूटी पर हैं। पहले उसे खत्म करें।"],
@@ -192,6 +193,11 @@
       end: (id) => both("end", { ride: id }),
       today: () => V("today"),
 
+      open: () => V("open"),          // the switch itself
+      allowed: () => V("allowed"),    // may I book or drive now: it is on, or I am the owner or a tester
+      setOpen: (yes) => V("set_open", { yes: !!yes }),
+      testers: async () => local(await V("testers")),
+      setTester: (id, yes) => V("set_tester", { who: id, yes: !!yes }).then(() => {}),
       drivers: async () => local(await V("drivers")),
       decide: (id, what, note) => V("decide", { who: id, what, words: text(note, 300) }).then(() => {}),
       reports: async () => local(await V("reports")),

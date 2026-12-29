@@ -98,7 +98,7 @@ test("somebody else logs in on this phone: nothing of the first person is shown 
   const late = []; p.rides.watch((r) => late.push(r)); assert.deepEqual(late, []);
 });
 test("what the database refuses is said in words, in two languages", async () => {
-  for (const c of ["blocked", "busy", "gone", "not_driver", "adult", "terms", "profile", "place", "slow", "riding", "on_duty"]) { const p = phone({ server: () => no("ride:" + c) }), e = await p.rides.apply({ name: "a", tag: "b" }).catch((x) => x); assert.equal(e.code, c); assert.ok(e.say.length > 10 && /[ऀ-ॿ]/.test(e.hi), c); }
+  for (const c of ["blocked", "busy", "gone", "not_driver", "adult", "terms", "profile", "place", "closed", "slow", "riding", "on_duty"]) { const p = phone({ server: () => no("ride:" + c) }), e = await p.rides.apply({ name: "a", tag: "b" }).catch((x) => x); assert.equal(e.code, c); assert.ok(e.say.length > 10 && /[ऀ-ॿ]/.test(e.hi), c); }
   for (const [r, c] of [[{ status: 404, body: { code: "PGRST202", message: "no function" } }, "failed"], [no("ride:login", 403), "login"], [{ status: 503, body: "<html>" }, "offline"], [{ status: 200, body: "<html>" }, "offline"], [{ status: 429, body: null }, "offline"]]) { const p = phone({ server: () => r }); let e; p.rides.me().catch((x) => { e = x; }); await p.pass(2); assert.equal(e.code, c); }
   const p = phone(); p.answer = () => ({ status: 200, body: { error: "wrong_code", left: 3 } }); let e = await p.rides.start("r1", "१२ ३४").catch((x) => x); assert.deepEqual([e.code, e.left], ["wrong_code", 3]); assert.equal(p.calls[0].args.code, "1234", "digits of Hindi keyboards");
   p.answer = () => ({ status: 200, body: { error: "locked", wait: 41 } }); e = await p.rides.start("r1", "1").catch((x) => x); assert.deepEqual([e.code, e.wait], ["locked", 41]);
@@ -132,6 +132,6 @@ test("a screen that breaks does not stop the others", async () => {
   const p = phone(), log = console.error; console.error = () => {}; try { p.rides.watch(() => { throw new Error("broken screen"); }); p.rides.watch(p.hear); await p.settle(); assert.equal(p.says.length, 1); } finally { console.error = log; }
 });
 test("everything the contract names is there", () => {
-  const p = phone(); for (const f of "signedIn adult quote nearby ask mine watch cancel rate report history me apply duty here watchDriver answer arrived start end today drivers decide reports closeReport".split(" ")) assert.equal(typeof p.rides[f], "function", f);
+  const p = phone(); for (const f of "signedIn adult quote nearby ask mine watch cancel rate report history me apply duty here watchDriver answer arrived start end today open allowed setOpen testers setTester drivers decide reports closeReport".split(" ")) assert.equal(typeof p.rides[f], "function", f);
   assert.ok(!/document\.(create|query|getEl)|innerHTML/.test(code)); assert.ok(!/fare|price/i.test(code), "the app knows no fare");
 });
