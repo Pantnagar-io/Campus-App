@@ -93,7 +93,7 @@
     // A slide for the hand, and below it a plain button for those who cannot slide.
     const slide = (id, hi, en) => `<div class="tt-slide" data-slide="${id}" aria-hidden="true"><i>${I.go}</i><span>${hi}<small lang="en">${en}</small></span></div><div class="tt-foot" style="margin-bottom:0"><button data-a="${id}" aria-label="${hi} / ${en}">या यहाँ दबाएँ / or tap here</button></div>`;
     const strip = '<button class="tt-gps" data-a="gps"><i class="tt-dot"></i><span data-gps></span></button>';
-    const student = '<div class="tt-foot"><button data-a="student">छात्र हैं? / Student?</button></div>';
+    const student = TT.onlyDrives() ? '<div class="tt-foot"><button data-a="mine">मेरा खाता / My account</button></div>' : '<div class="tt-foot"><button data-a="student">छात्र हैं? / Student?</button></div>';
 
     function show() {
       if (S.gone) return;
@@ -211,7 +211,7 @@
     // --- Doing things ---
     const done = async () => { kept.set("closed-d", S.ride.id); S.routed = ""; S.at = ""; show(); look(true); };
     const acts = {
-      again: (b) => u.once(b, who), student: () => { location.hash = "#student"; }, on: (b) => u.once(b, () => duty(true)), off: (b) => u.once(b, () => duty(false)), take: (b) => u.once(b, () => duty(true)), sound: () => { TT.sound.beep(); setTimeout(paint, 200); },
+      again: (b) => u.once(b, who), student: () => { location.hash = "#student"; }, mine: () => { location.href = "../app/#me"; }, on: (b) => u.once(b, () => duty(true)), off: (b) => u.once(b, () => duty(false)), take: (b) => u.once(b, () => duty(true)), sound: () => { TT.sound.beep(); setTimeout(paint, 200); },
       gps: async () => { if (["no", "off"].includes(S.gps) && !asking) { asking = true; const y = await u.gpsOff(); asking = false; if (y) { if (watching) { watching.G.clearWatch(watching.id); watching = null; } work(); } } },
       apply: (b) => u.once(b, async () => { const n = u.$("[name=name]").value.trim(), t = u.$("[name=tag]").value.trim().toUpperCase().replace(/\s+/g, " "), e = u.$("[data-e]"); if ((n.match(/\p{L}/gu) || []).length < 3) { e.textContent = "अपना पूरा नाम लिखें। / Write your full name."; return; } if (!/^(?=.*\d)[A-Z0-9 -]{4,14}$/.test(t)) { e.textContent = "टुक-टुक का नंबर लिखें, जैसे UK06 TA 1234। / Write the number of the tuk-tuk."; return; } const gone = PAPERS.filter(([k]) => !photos[k]); if (gone.length) { e.textContent = `अभी बाकी है: ${gone.map((x) => x[1]).join(", ")} / Still missing: ${gone.map((x) => x[2].toLowerCase()).join(", ")}.`; return; } e.textContent = "भेज रहे हैं… / Sending…"; try { if (!(await u.grown(async () => { await R.apply({ name: n, tag: t, papers: photos }); return true; }))) return; } finally { e.textContent = ""; } kept.set("name", n); kept.set("tag", t); for (const [k] of PAPERS) { if (shown[k]) URL.revokeObjectURL(shown[k]); delete photos[k]; delete shown[k]; } await who(); }),
       arrived: (b) => u.once(b, () => R.arrived(S.ride.id)),

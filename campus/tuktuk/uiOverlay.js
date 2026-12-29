@@ -299,7 +299,7 @@
         if (role) role.stop();
         name = who; root.dataset.role = who; root.lang = who === "driver" ? "hi" : "en"; key = null; u.unmark(); map.setRoute(null); u.net(""); u.middlePin(false);
         TT.kept.set("role", who);
-        const d = who === "driver"; $("[data-past]").hidden = d; $("[data-pill]").hidden = $("[data-gap2]").hidden = !d; $("[data-pill]").textContent = "आज / Today"; u.strip(""); u.round("");
+        const d = who === "driver"; $("[data-past]").hidden = d; $("[data-pill]").hidden = $("[data-gap2]").hidden = !d; $("[data-pill]").textContent = "आज / Today"; $("[data-back]").style.visibility = d && TT.onlyDrives() ? "hidden" : ""; u.strip(""); u.round("");
         history.replaceState(history.state, "", "#" + who);
         map.focus({ x: -330, z: -250, dist: 2300 });
         role = TT.rides ? (who === "driver" ? TT.driverRide : TT.studentRide)(u, opt) : null;

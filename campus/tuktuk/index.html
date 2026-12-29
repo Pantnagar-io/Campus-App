@@ -48,7 +48,7 @@
       if (TT.fake) TT.fake.geo(ui.map.geo);   // only in the preview (rideFake.js)
       let last = "student";
       try { last = JSON.parse(localStorage.getItem("tuktuk-role")) || last; } catch { /* first visit */ }
-      const go = () => { const h = TT.parseHash(location.hash) || { role: last === "driver" ? "driver" : "student" }; ui.open(h.role, h); };
+      const go = () => { const h = TT.parseHash(location.hash) || { role: last === "driver" ? "driver" : "student" }; if (TT.onlyDrives()) h.role = "driver"; ui.open(h.role, h); };
       addEventListener("hashchange", go);
       go();
       boot.remove();
