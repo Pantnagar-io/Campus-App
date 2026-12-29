@@ -49,16 +49,18 @@
       if (!on && watching) { watching.G.clearWatch(watching.id); watching = null; trail = null; S.fix = null; S.gps = ""; u.mark("car", null); }
       if (on && !u.gps()) S.gps = "none";
     }
+    // Being outside has a sheet of its own; the rest is one line.
+    const gps = (v) => { const other = (S.gps === "out") !== (v === "out"); S.gps = v; if (other) show(); else paint(); };
     async function bad(e) {
-      S.gps = e.code === 1 ? "no" : e.code === 2 ? "off" : S.fix && Date.now() - S.fix.t < 40e3 ? S.gps : "find"; paint();
+      gps(e.code === 1 ? "no" : e.code === 2 ? "off" : S.gps === "out" || (S.fix && Date.now() - S.fix.t < 40e3) ? S.gps : "find");
       if (e.code === 1 && !asking && here()) { asking = true; const y = await u.gpsOff(); asking = false; if (watching) { watching.G.clearWatch(watching.id); watching = null; } if (y) work(); }
     }
     function fix(p) {
       const { latitude: lat, longitude: lng, accuracy: acc, speed, heading } = p.coords, now = Date.now(), firstOne = !S.fix;
       if (geo.outside(lat, lng, acc)) {   // nobody is sent to where the driver was before
-        const was = S.gps; S.gps = "out"; S.fix = trail = null; u.mark("car", null); if (here() && R.away) R.away().catch(() => {}); if (was !== "out") show(); else paint(); return;
+        S.fix = trail = null; u.mark("car", null); if (here()) R.away().catch(() => {}); gps("out"); return;
       }
-      if (acc > 150 || !geo.inside(lat, lng)) { if (!S.fix || now - S.fix.t > 20e3) { S.gps = "rough"; paint(); } return; }
+      if (acc > 150 || !geo.inside(lat, lng)) { if (!S.fix || now - S.fix.t > 20e3) gps("rough"); return; }
       const [x, z] = geo.toXZ(lat, lng);
       // Phones give no heading at low speed: take it from the last point at least 8 m back, and keep it while standing still.
       let h = S.fix ? S.fix.heading : null, v = speed; if (!trail) trail = { x, z, t: now };
@@ -66,7 +68,7 @@
       if (v == null) v = step >= 8 ? step / Math.max(1, (now - trail.t) / 1000) : S.fix ? S.fix.speed : 0;
       if (step >= 8) { h = geo.headingOf(trail.x, trail.z, x, z); trail = { x, z, t: now }; }
       if (heading != null && !Number.isNaN(heading) && v > 1.5) h = heading;
-      S.fix = { x, z, lat: +lat.toFixed(6), lng: +lng.toFixed(6), speed: Math.min(25, v || 0), heading: h == null ? null : Math.round(h), t: now }; const back = S.gps === "out"; S.gps = "ok"; if (back) show();
+      S.fix = { x, z, lat: +lat.toFixed(6), lng: +lng.toFixed(6), speed: Math.min(25, v || 0), heading: h == null ? null : Math.round(h), t: now }; gps("ok");
       const r = geo.nearestRoad(x, z, 25, true); u.mark("car", { kind: "tuk", cls: "mine", x: r ? r.x : x, z: r ? r.z : z, heading: h, ms: 1200, tag: "आप / You" });
       if (firstOne) look(true); else if (!map.userMoved()) look();
       // rides.js sends it when it is time: every 5 to 8 seconds, only while this page is on the screen.
