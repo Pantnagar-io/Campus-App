@@ -25,6 +25,8 @@
     const toLL = (x, z) => [LAT0 - z / M_LAT, LON0 + x / M_LON];
     const [W, S, E, N] = D.meta.bbox;
     const inside = (lat, lng) => lat >= S && lat <= N && lng >= W && lng <= E;
+    // Surely outside: a position that is only exact to `acc` metres must be further away than that.
+    const outside = (lat, lng, acc = 0) => { const a = (acc || 0) / M_LAT, b = (acc || 0) / M_LON; return lat < S - a || lat > N + a || lng < W - b || lng > E + b; };
 
     // --- Road graph (copied, so a plan being drawn in "Try an idea" never changes it) ---
     const GN = D.graph.nodes.slice(), GE = D.graph.edges.slice(), roads = D.roads.slice();
@@ -134,7 +136,7 @@
       return name || "Campus road";
     }
     const headingOf = (x0, z0, x1, z1) => ((Math.atan2(x1 - x0, -(z1 - z0)) * 180) / Math.PI + 360) % 360;
-    return { D, GN, GE, len, adj, roads, drivable, toXZ, toLL, inside, nearestRoad, distancesFrom, places, popular, placeName, route, headingOf };
+    return { D, GN, GE, len, adj, roads, drivable, toXZ, toLL, inside, outside, nearestRoad, distancesFrom, places, popular, placeName, route, headingOf };
   };
 
   // Minutes to arrive, from road distance. Tuk-tuks here do 10 to 28 km/h; a parked one is assumed to do 15.

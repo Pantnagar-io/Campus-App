@@ -49,14 +49,20 @@
       if (!on && watching) { watching.G.clearWatch(watching.id); watching = null; trail = null; S.fix = null; S.gps = ""; u.mark("car", null); }
       if (on && !u.gps()) S.gps = "none";
     }
+    // Being outside has a sheet of its own; the rest is one line.
+    const gps = (v) => { const other = (S.gps === "out") !== (v === "out"); S.gps = v; if (other) show(); else paint(); };
+    // Phones also say "off" for a moment when they change from one source to another: only believed when nothing comes for four seconds.
     async function bad(e) {
-      S.gps = e.code === 1 ? "no" : e.code === 2 ? "off" : S.fix && Date.now() - S.fix.t < 40e3 ? S.gps : "find"; paint();
+      if (e.code === 2 && Date.now() - (S.heard || 0) < 10e3) { const was = S.heard; setTimeout(() => { if (!S.gone && watching && S.heard === was) gps("off"); }, 4000); return; }
+      gps(e.code === 1 ? "no" : e.code === 2 ? "off" : S.gps === "out" || (S.fix && Date.now() - S.fix.t < 40e3) ? S.gps : "find");
       if (e.code === 1 && !asking && here()) { asking = true; const y = await u.gpsOff(); asking = false; if (watching) { watching.G.clearWatch(watching.id); watching = null; } if (y) work(); }
     }
     function fix(p) {
-      const { latitude: lat, longitude: lng, accuracy: acc, speed, heading } = p.coords, now = Date.now(), firstOne = !S.fix;
-      if (!geo.inside(lat, lng)) { S.gps = "out"; paint(); return; }
-      if (acc > 150) { if (!S.fix || now - S.fix.t > 20e3) { S.gps = "rough"; paint(); } return; }
+      const { latitude: lat, longitude: lng, accuracy: acc, speed, heading } = p.coords, now = Date.now(), firstOne = !S.fix; S.heard = now;
+      if (geo.outside(lat, lng, acc)) {   // nobody is sent to where the driver was before
+        S.fix = trail = null; u.mark("car", null); if (here()) R.away().catch(() => {}); gps("out"); return;
+      }
+      if (acc > 150 || !geo.inside(lat, lng)) { if (!S.fix || now - S.fix.t > 20e3) gps("rough"); return; }
       const [x, z] = geo.toXZ(lat, lng);
       // Phones give no heading at low speed: take it from the last point at least 8 m back, and keep it while standing still.
       let h = S.fix ? S.fix.heading : null, v = speed; if (!trail) trail = { x, z, t: now };
@@ -64,7 +70,7 @@
       if (v == null) v = step >= 8 ? step / Math.max(1, (now - trail.t) / 1000) : S.fix ? S.fix.speed : 0;
       if (step >= 8) { h = geo.headingOf(trail.x, trail.z, x, z); trail = { x, z, t: now }; }
       if (heading != null && !Number.isNaN(heading) && v > 1.5) h = heading;
-      S.fix = { x, z, lat: +lat.toFixed(6), lng: +lng.toFixed(6), speed: Math.min(25, v || 0), heading: h == null ? null : Math.round(h), t: now }; S.gps = "ok";
+      S.fix = { x, z, lat: +lat.toFixed(6), lng: +lng.toFixed(6), speed: Math.min(25, v || 0), heading: h == null ? null : Math.round(h), t: now }; gps("ok");
       const r = geo.nearestRoad(x, z, 25, true); u.mark("car", { kind: "tuk", cls: "mine", x: r ? r.x : x, z: r ? r.z : z, heading: h, ms: 1200, tag: "आप / You" });
       if (firstOne) look(true); else if (!map.userMoved()) look();
       // rides.js sends it when it is time: every 5 to 8 seconds, only while this page is on the screen.
@@ -102,7 +108,8 @@
       if (S.duty && !here()) { clear(); u.draw("other", `<h2>${two("ड्यूटी दूसरे फ़ोन पर चालू है", "On duty on another phone")}</h2><p>एक समय में एक ही फ़ोन चलता है।<br>Only one phone can be on duty at a time.</p>${act("take", "इस फ़ोन पर चलाएँ", "Use this phone", "go")}`, acts); return; }
       if (inRide()) { ride(S.ride); paint(); return; }
       if (!box) { map.setRoute(null); u.unmark("car"); }
-      if (S.duty) u.draw("duty", `${strip}<h2>${two("सवारी का इंतज़ार", "Waiting for a ride")}</h2><div class="tt-look"><i></i></div><p><b>यह पेज खुला रखें। / Keep this page open.</b></p><div class="tt-more"><p style="margin-top:2px">बंद करने पर या दूसरा ऐप खोलने पर सवारी नहीं मिलेगी।<br>If you close it or open another app, you get no rides.</p></div><p class="err" data-awake hidden>स्क्रीन को खुद चालू रखें: फ़ोन की Settings, Display, Screen timeout।<br>This phone cannot keep the screen on by itself. Set a long screen timeout.</p><button class="tt-gps bad" data-a="sound" data-sound hidden style="margin:12px 0 0">घंटी के लिए एक बार दबाएँ / Tap once to hear the bell</button><div class="tt-quiet"><button class="stop" data-a="off">ड्यूटी बंद करें / Go off duty</button></div>`, acts);
+      if (S.duty && S.gps === "out") u.draw("out", `${strip}<h2>${two("आप पंतनगर से बाहर हैं", "You are outside Pantnagar")}</h2><p>यहाँ सवारी नहीं मिलेगी। कैंपस में लौटते ही सवारी अपने आप आने लगेगी।<br>No rides come here. They begin again by themselves when you are back on the campus.</p><div class="tt-quiet"><button data-a="off">ड्यूटी बंद करें / Go off duty</button></div>`, acts);
+      else if (S.duty) u.draw("duty", `${strip}<h2>${two("सवारी का इंतज़ार", "Waiting for a ride")}</h2><div class="tt-look"><i></i></div><p><b>यह पेज खुला रखें। / Keep this page open.</b></p><div class="tt-more"><p style="margin-top:2px">बंद करने पर या दूसरा ऐप खोलने पर सवारी नहीं मिलेगी।<br>If you close it or open another app, you get no rides.</p></div><p class="err" data-awake hidden>स्क्रीन को खुद चालू रखें: फ़ोन की Settings, Display, Screen timeout।<br>This phone cannot keep the screen on by itself. Set a long screen timeout.</p><button class="tt-gps bad" data-a="sound" data-sound hidden style="margin:12px 0 0">घंटी के लिए एक बार दबाएँ / Tap once to hear the bell</button><div class="tt-quiet"><button class="stop" data-a="off">ड्यूटी बंद करें / Go off duty</button></div>`, acts);
       else u.draw("off" + S.ended + !!S.closed, `${S.ended ? '<p class="tt-cash err" style="margin-top:0 !important">ड्यूटी बंद हो गई, क्योंकि जगह नहीं आ रही थी। / Duty ended because your position stopped.</p>' : ""}<div class="tt-who" style="margin:${S.ended ? "12px 0 0" : "0"}"><span><b>${esc(m.name)}</b></span><span class="tt-plate">${esc(m.tag)}</span></div>${S.closed ? '<p class="tt-cash">बुकिंग अभी शुरू नहीं हुई है। शुरू होने पर यहाँ हरा बटन आएगा।<br>Booking is not open yet. The green button comes here when it opens.</p>' : ""}<p><b>ड्यूटी पर यह पेज खुला रखें। / Keep this page open on duty.</b></p><p class="dim">छात्र नक्शे पर एक खाली टुक-टुक देखते हैं, बिना नाम के। नाम और नंबर उसी को दिखता है जिसकी सवारी आप लें।<br>Students see a free tuk-tuk on the map, without a name. Your name and number are shown only to the student whose ride you take.</p>${student}`, acts);
       paint();
     }
@@ -162,12 +169,13 @@
     }
 
     // --- Lines that change every second ---
-    const GPS = { ok: "जगह सही आ रही है / Position is good", find: "जगह खोज रहे हैं… / Looking for your position…", no: "लोकेशन की इजाज़त नहीं। यहाँ दबाएँ। / No permission for the position. Tap here.", off: "फ़ोन की लोकेशन बंद है। चालू करें। / Location is off on this phone. Switch it on.", rough: "जगह साफ़ नहीं। खुले आसमान के नीचे जाएँ। / Position not exact. Go under open sky.", out: "आप पंतनगर से बाहर हैं। / You are outside Pantnagar.", none: "इस फ़ोन में GPS नहीं है। / This phone has no GPS." };
+    const GPS = { ok: "जगह सही आ रही है / Position is good", find: "जगह खोज रहे हैं… / Looking for your position…", no: "लोकेशन की इजाज़त नहीं। यहाँ दबाएँ। / No permission for the position. Tap here.", off: "फ़ोन की लोकेशन बंद है। चालू करें। / Location is off on this phone. Switch it on.", rough: "जगह साफ़ नहीं। खुले आसमान के नीचे जाएँ। / Position not exact. Go under open sky.", out: "पंतनगर से बाहर / Outside Pantnagar", none: "इस फ़ोन में GPS नहीं है। / This phone has no GPS." };
     function paint() {
       if (S.gone) return;
       const old = S.fix && Date.now() - S.fix.t > 600e3 && S.gps === "ok", g = u.$(".tt-gps[data-a=gps]"); if (g) { const bad = !["ok", "find"].includes(S.gps) || !!old; g.classList.toggle("bad", bad); g.hidden = !bad && inRide(); u.text("[data-gps]", old ? "GPS रुक गया है। फ़ोन को खुले में रखें। / GPS has stopped." : GPS[S.gps] || GPS.find); }
       const a = u.$("[data-awake]"), s = u.$("[data-sound]"); if (a) a.hidden = S.awake; if (s) s.hidden = TT.sound.ready();
       top();
+      if (!S.fix) u.text("[data-far]", "…");
       const r = S.ride; if (!r || !S.fix || !["accepted", "riding"].includes(r.state)) return;
       const to = r.state === "riding" ? r.to : r.from, d = u.road(S.fix, to); u.text("[data-far]", d < 40 ? "यहीं / Here" : TT.metres(d));
       const at = Math.round(S.fix.x / 40) + "," + Math.round(S.fix.z / 40); if (S.at !== at) { S.at = at; map.setRoute(geo.route(S.fix.x, S.fix.z, ...u.xz(to)), u.xz(to)); }
