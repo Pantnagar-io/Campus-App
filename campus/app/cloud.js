@@ -19,7 +19,7 @@
   const secretOf = () => { const v = read(VER); return v && v.s && Date.now() - v.at < 9e5 ? v.s : ""; };
   C.uid = () => (C.session ? C.session.uid : "");
 
-  const config = async () => { if (!cfg) { const v = await (await fetch("../tuktuk/config.json", { cache: "no-cache" })).json(); if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(v.supabaseUrl) && !/^http:\/\/localhost/.test(v.supabaseUrl)) throw new Error("setup"); cfg = v; } return cfg; };
+  const config = async () => { if (!cfg) { let v; try { v = await (await fetch("../tuktuk/config.json", { cache: "no-cache" })).json(); } catch { throw Object.assign(new Error("offline"), { offline: true }); } if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(v.supabaseUrl) && !/^http:\/\/localhost/.test(v.supabaseUrl)) throw new Error("setup"); cfg = v; } return cfg; };
   const plain = async (path, { method = "GET", body, headers = {}, token } = {}) => {
     const c = await config(), raw = body instanceof Blob;
     let r;
@@ -38,7 +38,9 @@
   const agree = (version, adult) => call("/rest/v1/rpc/agree", { method: "POST", body: { version, adult } });
   const tellYes = async () => { if (!C.session || !C.saidYes() || said.kept) return; C.askAge = false; const a = said; try { await agree(a.version, true); if (said === a) setSaid({ ...a, kept: true }); } catch { /* no internet, or the database cannot keep it yet: sent when the app opens again */ } };
   const keep = (v) => { C.session = { access: v.access_token, refresh: v.refresh_token, until: Date.now() + (v.expires_in || 3600) * 1000, uid: v.user.id, email: v.user.email || "" }; write(KEY, C.session); if (said && !said.who) setSaid({ ...said, who: C.uid() }); };
-  C.forget = () => { setSaid(null); must(false); C.askAge = false; C.session = C.profile = null; write(KEY, null); write(WHO, null); };
+  // What somebody was still writing (chat.js, team.js) is theirs alone: it goes when they leave, so the next person on this phone never sees it.
+  const dropDrafts = () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith("pantnagar-app:v1:draft")) localStorage.removeItem(k); } catch { /* storage is blocked: nothing was kept */ } };
+  C.forget = () => { setSaid(null); must(false); dropDrafts(); C.askAge = false; C.session = C.profile = C.left = null; write(KEY, null); write(WHO, null); };
   const token = async () => {
     if (!C.session) throw new Error("signed out");
     if (C.session.until - Date.now() > 60000) return C.session.access;
@@ -63,6 +65,7 @@
   C.start = async ({ installed }) => {
     const on = A.handOn(location.href, secretOf()); if (on) { location.replace(on); return new Promise(() => {}); }
     const q = new URLSearchParams(location.search), code = q.get("code"), bad = q.get("error_description") || q.get("error");
+    if (!C.session) dropDrafts();
     if (!code && !C.session) C.sayYes(false);   // said by somebody who then left without an account
     if (code || bad) {
       const back = read(BACK) || ""; history.replaceState(null, "", C.here() + (/^#[\w/-]*/.test(back) ? back : ""));
@@ -97,18 +100,18 @@
     if (!A.phone(e) && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e)) return "That email does not look right.";
     return A.weak(password, e);
   };
-  // `who` is what A.readWho made of the answers.
+  // `who` is what A.readWho made of the answers. When the account is made but they do not arrive, they wait in C.left, and "Who are you?" shows them.
   C.join = async ({ name, email, password, who }) => {
     if (!C.saidYes()) throw new Error("age first");
     const v = await plain("/auth/v1/signup", { method: "POST", body: { email: A.loginId(email), password } });
     if (!v || !v.access_token) throw new Error("no session");
-    keep(v); await tellYes(); await C.saveProfile({ name: A.text(name, 60), ...who });
+    keep(v); C.left = { name: A.text(name, 60), ...who }; await tellYes(); await C.saveProfile(C.left);
   };
   C.enter = async (email, password) => { C.sayYes(false); keep(await plain("/auth/v1/token?grant_type=password", { method: "POST", body: { email: A.loginId(email), password } })); await load(false); };
   C.saveProfile = async (v) => {
     const put = (b) => call(`/rest/v1/profiles?id=eq.${C.uid()}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: { ...b, ready: true } });
     let r; try { r = await put(v); } catch (e) { if (e.code !== "PGRST204") throw e; r = await put({ name: v.name, college: v.college, year: v.year }); } // the database does not have the newer columns yet
-    C.profile = r[0]; write(WHO, C.profile);
+    C.profile = r[0]; C.left = null; write(WHO, C.profile);
   };
   C.signOut = async () => { await C.push.off().catch(() => {}); try { await call("/auth/v1/logout?scope=local", { method: "POST" }); } catch { /* gone anyway */ } C.forget(); };
   // Every file goes before the account does: afterwards nobody is left who may delete them. So a box that cannot be emptied stops it, and the person can try again.
