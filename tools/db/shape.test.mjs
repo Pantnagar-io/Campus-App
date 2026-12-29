@@ -25,7 +25,7 @@ const FIND = {
   "a function for the server that others can call": `select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'push\\_%' and p.proname not in ('push_on', 'push_off')) and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))`,
   "a function with higher rights and no search_path": `select p.oid::regprocedure::text from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prosecdef and not coalesce('search_path=""' = any (p.proconfig), false)`,
   "a rule that is not only for people with an account": `select schemaname || '.' || tablename || ': ' || policyname from pg_policies where schemaname in ('public', 'storage') and roles <> '{authenticated}'`,
-  "a file rule that does not name its box": `select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects' and coalesce(qual, with_check) !~ '^\\(\\(bucket_id = ''[a-z]+''::text\\) AND '`,
+  "a file rule that does not name its box": `select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects' and coalesce(qual, with_check) !~ '^\\(\\(bucket_id = ''[a-z_]+''::text\\) AND '`,
   "a box that is open to anyone with the address": `select id from storage.buckets where public and id <> all ('{${OPEN_BOXES}}')`,
 };
 const look = async (sql) => Object.fromEntries(await Promise.all(Object.entries(FIND).map(async ([k, q]) => [k, [...new Set((await sql(q)).flatMap((r) => Object.values(r)))]])));
@@ -35,7 +35,7 @@ for (const k of Object.keys(FIND)) test(`there is not ${k}`, () => world(async (
 test("the lists above name only what exists", () => world(async ({ sql }) => {
   const all = (await sql("select p.oid::regprocedure::text f from pg_proc p where p.pronamespace = 'public'::regnamespace")).map((r) => r.f);
   assert.deepEqual([...OPEN, ...SERVER].filter((f) => !all.includes(f)), []);
-  assert.deepEqual((await sql("select id from storage.buckets order by id")).map((r) => r.id), ["cards", "chat", "offers", "study", "talk"], "a new box needs tests in files.test.mjs, and a place in C.BOXES in cloud.js");
+  assert.deepEqual((await sql("select id from storage.buckets order by id")).map((r) => r.id), ["cards", "chat", "driver_papers", "offers", "study", "talk"], "a new box needs tests in files.test.mjs, and a place in C.BOXES in cloud.js");
 }));
 
 // The check itself is checked: each mistake that a new migration could make has to be found.

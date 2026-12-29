@@ -27,6 +27,8 @@ export const SECRET = {
   direct: "two people only 7c1e", offer: "about the lamp only 5d2f", closed: "closed group only 9a3b", klass: "first year only 4e6d", hidden: "hidden group line 8b0c",
   feedback: "said to the team 3f7a", report: "what he did 6c9d", offerReport: "why this offer 2e8b", survey: "my own answer 1d5c", mail: "asked the team 0b4e", talk: "held for a look 7e2a",
   paper: "a hidden paper, reported by three 5a9c", bid: "my best price 4c8f", ashaNum: "5170431", devNum: "5170452", balaNum: "5170463", push: "phone-of-asha-6d1b", card: "cardofasha6e2d",
+  // Only in the story of rides (`drive` below): papers of two drivers, where Asha waits and where her driver is, and what was said about a ride.
+  devPaper: "licenceofdev3b7e", claimsPaper: "licenceofclaims8c2a", pickup: "29.0264713", position: "29.0213379", rideReport: "he drove too fast 5e1d", rideWords: "words with the stars 2a6f",
 };
 export const COLLEGE = "College of Basic Sciences", OTHER = "College of Technology";
 
@@ -126,7 +128,7 @@ async function fill(db) {
 
   // One file for each of two people in every box. Cards and photos in talks are no longer taken in, but older ones may be there.
   at.file = {};
-  for (const [box, end] of [["cards", "jpg"], ["offers", "jpg"], ["study", "pdf"], ["talk", "jpg"], ["chat", "jpg"]]) for (const who of ["asha", "bala"]) {
+  for (const [box, end] of [["cards", "jpg"], ["offers", "jpg"], ["study", "pdf"], ["talk", "jpg"], ["chat", "jpg"], ["driver_papers", "jpg"]]) for (const who of ["asha", "bala"]) {
     const name = `${WHO[who]}/${box === "cards" && who === "asha" ? SECRET.card : `${box}of${who}0001`}.${end}`; (at.file[box] ??= {})[who] = name;
     await db.query("insert into storage.objects (bucket_id, name, owner, owner_id) values ($1, $2, $3::uuid, $3::uuid::text)", [box, name, WHO[who]]);
   }
@@ -137,6 +139,30 @@ async function fill(db) {
 
   await db.query("update public.profiles set blocked = true where id = $1", [WHO.blocked]);
   return at;
+}
+
+// Rides, for a test that wants them (they are not there otherwise): Dev drives Asha, and drove Meera before; the teacher is free and is asked
+// for Bala; Claims sent papers and waits. All times lie in the future, so that nothing runs out while a test is slow.
+export async function drive({ as, sql, at }) {
+  const go = async (who, f, a = {}) => Object.values((await as(who).call(`ride_${f}`, Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v && typeof v === "object" ? JSON.stringify(v) : v]))))[0])[0], place = (lat) => ({ lat: +lat, lng: 79.4885, name: "Library" });
+  await go("owner", "set_open", { yes: true }); const papers = {};
+  for (const who of ["asha", "bala", "meera", "dev", "claims", "teacher"]) await as(who).call("agree", { version: "2026-12-29", adult: true });
+  for (const [who, first] of [["dev", SECRET.devPaper], ["claims", SECRET.claimsPaper], ["teacher", "licenceofteacher"]]) {
+    await as(who).run(`update public.profiles set year = 'Driver' where id = '${WHO[who]}'`); papers[who] = [first, `registrationof${who}`, `insuranceof${who}`].map((n) => `${WHO[who]}/${n}.jpg`);
+    for (const n of papers[who]) await as(who).run("insert into storage.objects (bucket_id, name, owner) values ('driver_papers', $1, $2)", [n, WHO[who]]);
+    await go(who, "apply", { called: `${who} Driver`, number: `UK06 ${who.toUpperCase()}`.slice(0, 14), licence: papers[who][0], registration: papers[who][1], insurance: papers[who][2] });
+    if (who === "claims") continue; await go("owner", "decide", { who: WHO[who], what: "ok", words: "" });
+  }
+  const trip = async (rider, driver, from, end) => {
+    const { ride } = await go(rider, "ask", { a: place(from), b: place(29.0205), heads: 1 }), { offer } = await go(driver, "here"); await go(driver, "answer", { offer: offer.id, yes: true }); await go(driver, "arrived", { ride: ride.id }); const { code } = (await go(rider, "mine")).ride;
+    if (end) { await go(driver, "start", { ride: ride.id, code }); await go(driver, "end", { ride: ride.id }); } return { id: ride.id, code };
+  };
+  await go("dev", "duty", { yes: true, device: "one" }); await go("dev", "here", { lat: +SECRET.position, lng: 79.49, heading: 1, speed: 1 });
+  const old = await trip("meera", "dev", 29.03, true); await go("meera", "rate", { ride: old.id, stars: 2, words: SECRET.rideWords }); await go("meera", "report", { ride: old.id, reason: "Unsafe driving", words: SECRET.rideReport });
+  const now = await trip("asha", "dev", SECRET.pickup, false);
+  await go("teacher", "duty", { yes: true, device: "two" }); await go("teacher", "here", { lat: 29.0215, lng: 79.49, heading: 1, speed: 1 }); await go("bala", "ask", { a: place(29.025), b: place(29.0205), heads: 1 });
+  await sql("update private.ride_offers set until = until + interval '1 day' where state = 'open'"); await sql("update private.ride_drivers set at = at + interval '1 day'"); await sql("update private.rides set asked_at = asked_at + interval '1 day', accepted_at = accepted_at + interval '1 day', arrived_at = arrived_at + interval '1 day', started_at = started_at + interval '1 day', ended_at = ended_at + interval '1 day'");
+  return { papers, ride: now.id, code: now.code, oldRide: old.id, asked: (await sql("select id from private.ride_offers where state = 'open'"))[0].id, rideReport: (await sql("select id from private.ride_reports"))[0].id };
 }
 
 // Built once for all test files (they run in one process), then never changed: each test undoes what it did.

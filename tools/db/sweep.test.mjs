@@ -2,13 +2,14 @@
 // Afterwards nobody may have seen a word that is not theirs, and no ordinary person may have changed a thing of somebody else.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { world, EVERYBODY, NOBODY, TEAM, WHO, SECRET, mail, phone } from "./people.mjs";
+import { world, drive, EVERYBODY, NOBODY, TEAM, WHO, SECRET, mail, phone } from "./people.mjs";
 
 // Who may meet each of the secret words (people.mjs says where they stand). Everybody may see their own email address; a phone number nobody.
 const MAY = {
   direct: ["asha", "bala"], offer: ["asha", "bala"], bid: ["asha", "bala"], closed: ["asha", "meera"], klass: ["asha"], hidden: ["asha"],
   feedback: TEAM, report: ["posts", "owner"], offerReport: [], survey: ["news", "owner"], mail: ["asha", ...TEAM], talk: ["asha", "posts", "owner"], paper: ["bala", "posts", "owner"],
   ashaNum: ["asha", "kavita"], devNum: ["dev", "ids", "owner"], balaNum: ["bala"], push: [], card: ["asha", "kavita", "owner"],   // the owner gets the address of a card to delete it, and cannot open it
+  devPaper: ["dev", "people", "owner"], claimsPaper: ["claims", "people", "owner"], pickup: ["asha", "dev"], position: ["asha", "dev"], rideReport: ["people", "owner"], rideWords: [],
 };
 // People without any power over others in this story. What they do may change only what is theirs.
 const ORDINARY = [NOBODY, "bala", "chitra", "meera", "dev", "blocked", "newcomer", "claims"];
@@ -17,6 +18,7 @@ const ORDINARY = [NOBODY, "bala", "chitra", "meera", "dev", "blocked", "newcomer
 const TAKES_ALONG = ["delete_me", "delete from offers"];
 
 const q = (v) => (v === null ? "null" : `'${String(v).replaceAll("'", "''")}'`);
+const PLACE = '{"lat": 29.0265, "lng": 79.4885, "name": "Library"}';
 const LONG = 32;   // at most so many different calls of one function for each person
 
 // Good arguments, by the name of the argument, else by its type. A new function that needs something else: add it here.
@@ -28,6 +30,9 @@ const values = (at, me) => ({
   new_title: ["Helper"], new_powers: ["{posts,people,news,ids_m}"], num: [SECRET.ashaNum, "5170499"], joined: [2025], sex: ["f", "m"], card: [""], regarding: [""], pics: ["{}"], url: [""], place: [""], year: [null], before: [null], old: [""], pic: [""], once: [null], reply_to: [null],
   e: ["https://fcm.googleapis.com/another"], "k:push_on": ["k".repeat(87)], "a:text": ["a".repeat(22)], "a:jsonb": ["{}"], t: ["000000000"], n: [at.order, "00000000-0000-4000-8000-000000000901"], shop: [at.shop, null], items: ['[{"n": "Tea", "q": 2}]'], v: ['{"name": "Mine", "kind": "food", "agreed": true, "live": true}'],
   amount: [5], in_days: [3], days: [30], report: [at.report], seen: [true], lateral_entry: [false], version: ["2026-12-28"], age: ["adult"],
+  // rides (people.mjs, drive)
+  ride: [at.ride, at.oldRide], offer: [at.asked], "code:ride_start": [at.code, "0000"], "what:ride_decide": ["ok", "no", "stopped"], "who:ride_decide": [WHO.dev, WHO.claims], "report:ride_report_close": [at.rideReport], "a:ride_quote": [PLACE], "a:ride_ask": [PLACE], b: ['{"lat": 29.0205, "lng": 79.4935, "name": "Tagore"}'], heads: [1], stars: [5], device: ["three"], called: ["Somebody Else"], number: ["UK06 X 9"],
+  ...Object.fromEntries(["licence", "registration", "insurance"].map((k, i) => [k, [...new Set([(at.papers[Object.keys(WHO).find((w) => WHO[w] === me)] ?? at.papers.dev)[i], at.papers.dev[i]])]])), lat: [29.0222, null], lng: [79.49], heading: [1], speed: [1], "double precision": [1],
   uuid: [WHO.asha, WHO.bala, at.closed, at.offer, at.talk, at.survey], "uuid[]": [`{${Object.values(WHO)}}`], boolean: [true, false], bigint: [at.direct, at.message, at.post, at.shop], integer: [1, 30], text: ["Example", "", WHO.asha, `p.${WHO.asha}`], jsonb: ["{}"], "text[]": ["{}"], numeric: [5], "timestamp with time zone": [null],
 });
 
@@ -49,7 +54,8 @@ const others = (me) => {
     rows("public.student_ids", "person", "person, num, space, state, card"), rows("public.space_members", "person", "space, person"), rows("public.space_admins", "person", "space, person"), rows("public.space_asks", "person", "space, person"), rows("public.spaces", "owner", "id, name, owner, gate, sex", "kind in ('made', 'hostel')"),
     rows("public.offers", "owner", "id, title, note, price, open, hidden"), rows("public.bids", "bidder", "want, bidder, price, days, note"), rows("public.shop_taps", "person", "id, total, spent"), rows("public.push_subs", "person", "endpoint, person"),
     rows("public.feedback", "person", "id, body"), rows("public.survey_answers", "person", "survey, person, answers"), rows("public.person_reports", "by", "id, body, state"), rows("public.team_mail", "person", "id, body, from_team"), rows("public.talk", "person", "id, body, hidden, ok"), rows("public.study_papers", "person", "id, body, hidden"),
-    rows("private.direct_blocks", "by", "by, who"), rows("storage.objects", "owner", "bucket_id, name, metadata"), "(select jsonb_agg(jsonb_build_array(id, name, menu, live) order by id) from public.shops)", "(select jsonb_agg(word order by word) from private.held_words)",
+    rows("private.direct_blocks", "by", "by, who"), rows("storage.objects", "owner", "bucket_id, name, metadata"), rows("private.ride_drivers", "person", "person, name, tag, state, note, duty, phone, lat, licence, registration, insurance"), rows("private.ride_reports", "by", "id, why, note, closed_at"),
+    `(select jsonb_agg(jsonb_build_array(r.id, r.state, r.driver, r.from_lat, r.code, r.driver_stars, r.rider_stars) order by r.id) from private.rides r where ${id}::uuid is distinct from r.student and ${id}::uuid is distinct from r.driver)`, "(select jsonb_agg(person) from private.ride_testers)", "(select on_ from private.ride_switch)", "(select jsonb_agg(jsonb_build_array(id, name, menu, live) order by id) from public.shops)", "(select jsonb_agg(word order by word) from private.held_words)",
   ].join(", ")}))`;
 };
 
@@ -76,8 +82,8 @@ const COLUMNS = `select c.oid::regclass::text t, array_agg(quote_ident(a.attname
 
 const secrets = (who) => [...Object.entries(MAY).filter(([, l]) => !l.includes(who)).map(([s]) => SECRET[s]), ...Object.keys(WHO).flatMap((p) => (p === who ? [phone(p)] : [mail(p), phone(p)]))];
 
-test("nobody sees or changes what is not theirs, whatever they call", () => world(async ({ db, at, sql }) => {
-  await db.exec(RUNNER); const fns = await sql(HOW), tables = await sql(COLUMNS), used = new Set(), bad = [];
+test("nobody sees or changes what is not theirs, whatever they call", () => world(async ({ db, as, at: base, sql }) => {
+  const at = { ...base, ...(await drive({ as, sql, at: base })) }; await db.exec(RUNNER); const fns = await sql(HOW), tables = await sql(COLUMNS), used = new Set(), bad = [];
   assert.deepEqual(Object.keys(SECRET).filter((s) => !MAY[s]), []);
   for (const who of EVERYBODY) {
     const me = WHO[who] ?? null, list = calls(fns, at, me);
@@ -93,6 +99,7 @@ test("nobody sees or changes what is not theirs, whatever they call", () => worl
   assert.deepEqual(fns.map((x) => x.f).filter((f) => !used.has(f) && !["push_config", "push_gone", "push_job", "push_set_key"].includes(f)), [], "these never worked for anybody: give them better example values above");
 }));
 
-test("every secret can be found by those who may see it, so the search above would notice it", () => world(async ({ sql }) => {
-  for (const s of Object.values(SECRET)) { let n = 0; for (const { t } of await sql("select c.oid::regclass::text t from pg_class c where c.relkind = 'r' and c.relnamespace in ('public'::regnamespace, 'storage'::regnamespace)")) n += (await sql(`select count(*)::int n from ${t} x where position($1 in x::text) > 0`, [s]))[0].n; assert.ok(n > 0, s); }
+test("every secret can be found by those who may see it, so the search above would notice it", () => world(async (w) => {
+  const { sql } = w; await drive(w);
+  for (const s of Object.values(SECRET)) { let n = 0; for (const { t } of await sql("select c.oid::regclass::text t from pg_class c where c.relkind = 'r' and c.relnamespace in ('public'::regnamespace, 'private'::regnamespace, 'storage'::regnamespace)")) n += (await sql(`select count(*)::int n from ${t} x where position($1 in x::text) > 0`, [s]))[0].n; assert.ok(n > 0, s); }
 }));

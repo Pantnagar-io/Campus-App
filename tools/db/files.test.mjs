@@ -1,4 +1,4 @@
-// The five boxes of files. Upload, list, download, overwrite, move and delete are queries on storage.objects, run as the person who asks.
+// The boxes of files. Upload, list, download, overwrite, move and delete are queries on storage.objects, run as the person who asks.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { world, refused, nothing, EVERYBODY, NOBODY, WHO } from "./people.mjs";
@@ -10,6 +10,7 @@ const MAY = {
   offers: { see: [], drop: [] }, chat: { see: [], drop: [] },
   study: { see: people("asha", "newcomer", "blocked"), drop: ["posts", "owner"] },   // it belongs to a paper that everybody can read
   talk: { see: ["posts", "owner"], drop: ["posts", "owner"] },
+  driver_papers: { see: ["people", "owner"], drop: ["people", "owner"] },   // who looks after drivers; papers.test.mjs has the rest
 };
 const put = (as, p, box, name) => as(p).run("insert into storage.objects (bucket_id, name) values ($1, $2)", [box, name]);
 
@@ -38,8 +39,8 @@ for (const [box, may] of Object.entries(MAY)) {
 // Deletes as this person and brings the file back, so that the next one can try.
 async function sqlBack(as, p, box, name) { assert.equal((await as(p).run("delete from storage.objects where bucket_id = $1 and name = $2", [box, name])).count, 1, `${p} may delete it`); await as("server").run("insert into storage.objects (bucket_id, name) values ($1, $2)", [box, name]); }
 
-test("photos of offers and study files go into one's own folder; cards, chats and discussions take no files any more", () => world(async ({ as }) => {
-  for (const p of people("newcomer", "blocked")) { for (const box of ["offers", "study"]) await put(as, p, box, `${WHO[p]}/new.jpg`); for (const box of ["cards", "chat", "talk"]) await refused(put(as, p, box, `${WHO[p]}/new.jpg`), /row-level security/); }
+test("photos of offers and study files go into one's own folder; cards, chats and discussions take no files any more, and papers only from drivers", () => world(async ({ as }) => {
+  for (const p of people("newcomer", "blocked")) { for (const box of ["offers", "study"]) await put(as, p, box, `${WHO[p]}/new.jpg`); for (const box of ["cards", "chat", "talk", "driver_papers"]) await refused(put(as, p, box, `${WHO[p]}/new.jpg`), /row-level security/); }
   for (const p of [NOBODY, "newcomer", "blocked"]) for (const box of Object.keys(MAY)) await refused(put(as, p, box, `${WHO[p]}/new.jpg`), /row-level security/);
   for (const name of ["new.jpg", `x/${WHO.chitra}/new.jpg`, `${WHO.asha}/${WHO.chitra}/new.jpg`, `/${WHO.chitra}/new.jpg`, `${WHO.chitra}x/new.jpg`]) for (const box of ["offers", "study"]) await refused(put(as, "chitra", box, name), /row-level security/);
 }));

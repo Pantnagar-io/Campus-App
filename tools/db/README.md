@@ -7,7 +7,7 @@
 | `stand-in.sql` | What Supabase gives a project: roles, `auth`, `storage`, `realtime`, `net` |
 | `database.mjs` | Runs every file in `supabase/migrations`, in the order they were made |
 | `people.mjs` | Fifteen people, what each owns, and the way a test acts as one of them |
-| `profile`, `messages`, `market`, `files` | One area each: others are refused, and the normal use still works |
+| `profile`, `messages`, `market`, `files`, `rides`, `papers` | One area each: others are refused, and the normal use still works |
 | `sweep` | Everybody calls every function and reads, changes and deletes in every table. Nobody may meet a word that is not theirs, and no ordinary person may change what belongs to another |
 | `shape` | No table without row level security, no function open to logged-out people unless it is on the short list, no rule without a role |
 
