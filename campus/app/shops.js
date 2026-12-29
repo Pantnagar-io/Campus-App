@@ -206,7 +206,7 @@
     A.marketAd = async () => {
       if (shown || !live() || Date.now() > Date.parse(A.MARKET_AD.until) || document.querySelector("dialog[open]")) return; shown = true;
       let l; try { l = (await load()).filter((s) => s.live); } catch { return; }
-      if (!l.length || document.querySelector("dialog[open]") || (location.hash && location.hash !== "#home")) return;
+      if (!l.length || A.gate() || document.querySelector("dialog[open]") || (location.hash && location.hash !== "#home")) return;
       l.sort((a, b) => b.id - a.id); const foods = A.stallFoods(l), d = document.createElement("dialog"), at = [...new Set(l.map((s) => s.place))]; d.className = "mad"; d.setAttribute("aria-labelledby", "mad-h");
       d.innerHTML = `<div class="mad-in"><h2 id="mad-h" tabindex="-1" autofocus>Introducing Markets</h2><p>${at.length === 1 && at[0] ? `Pilot: ${esc(at[0])}. ` : ""}Make your order here, then call the shop.</p>${A.marketTiles(l.map((s) => ({ id: s.id, name: esc(A.shortShop(s.name)), food: foods[s.id], line: A.starLine(s, foods[s.id]) })))}</div><div class="mad-end"><a class="btn main" href="#shops">See ${l.length > 1 ? `all ${l.length} shops` : "the shop"}</a><button class="btn">Not now</button></div>`;
       d.onclick = (e) => { if (e.target === d || e.target.closest("a, button")) d.close(); }; d.onclose = () => d.remove(); document.body.append(d); d.showModal();
