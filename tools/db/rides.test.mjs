@@ -10,7 +10,11 @@ const no = (attempt, code) => refused(attempt, new RegExp(`^ride:${code}$`));
 
 // A morning on the campus. `near`: how far each driver is, in hundredths of a degree north of the pickup.
 const campus = (fn, { near = { dev: 0.001, claims: 0.004, teacher: 0.008 }, adults = true, open = true } = {}) => world(async (w) => {
-  const { as, sql } = w, one = async (who, f, args = {}) => Object.values((await as(who).call(`ride_${f}`, Object.fromEntries(Object.entries(args).map(([k, v]) => [k, v && typeof v === "object" ? JSON.stringify(v) : v]))))[0])[0];
+  const { as, sql } = w, papers = (who, w = "") => ["licence", "registration", "insurance"].map((k) => [k, `${WHO[who]}/${k}${w}.jpg`]),
+    // Who asks to drive has sent three photos before, unless a test says otherwise.
+    give = async (who, l) => { for (const [, name] of l) await sql("insert into storage.objects (bucket_id, name) values ('driver_papers', $1) on conflict do nothing", [name]); return Object.fromEntries(l); },
+    one = async (who, f, args = {}) => sent(who, f, f === "apply" && !("licence" in args) ? { ...args, ...(await give(who, papers(who))) } : args),
+    sent = async (who, f, args) => Object.values((await as(who).call(`ride_${f}`, Object.fromEntries(Object.entries(args).map(([k, v]) => [k, v && typeof v === "object" ? JSON.stringify(v) : v]))))[0])[0];
   // One connection: what is asked at once stands in a line, as behind the lock.
   let line = Promise.resolve(); const go = (...a) => { const r = line.then(() => one(...a)); line = r.catch(() => {}); return r; };
   if (open) assert.equal(await go("owner", "set_open", { yes: true }), true);
@@ -31,7 +35,7 @@ const campus = (fn, { near = { dev: 0.001, claims: 0.004, teacher: 0.008 }, adul
   const until = async (s) => { let r = await ask(); if (s === "searching") return r; r = await accept(); if (s === "accepted") return r; await go("dev", "arrived", { ride: r.id }); if (s === "arrived") return mine();
     await go("dev", "start", { ride: r.id, code: (await mine()).code }); if (s === "riding") return mine(); await go("dev", "end", { ride: r.id }); return mine(); };
   const pushes = async () => (await sql("select body from net.sent order by id")).map((x) => x.body).filter((b) => b.what.startsWith("ride"));
-  return fn({ ...w, go, at, hire, duty, later, awake, ask, state, mine, accept, until, pushes });
+  return fn({ ...w, papers, give, go, at, hire, duty, later, awake, ask, state, mine, accept, until, pushes });
 });
 
 test("a whole ride, seen from both sides", () => campus(async ({ go, ask, state, mine, accept, at }) => {
@@ -125,7 +129,7 @@ test("everything that changes a ride holds the one lock, so that two phones are 
   const locks = (n, before) => { const s = f[n], i = s.search(/ride_lock\(\)|ride_side\(|ride_as_driver\(/), j = before ? s.indexOf(before) : s.search(/\b(insert into|update|delete from|select \* into|if exists) (private\.ride|auth\.users)/); assert.ok(i >= 0 && (i < j || j < 0), n); };
   for (const n of ["ride_ask", "ride_answer", "ride_duty", "ride_apply", "ride_side", "delete_me"]) locks(n);
   for (const n of ["ride_cancel", "ride_rate", "ride_report", "ride_arrived", "ride_start", "ride_end", "ride_as_driver"]) assert.match(f[n], /declare[^;]*;?[^;]*(ride_side|ride_as_driver)\(/, n);
-  locks("ride_decide", "update private"); locks("ride_set_open", "update private"); locks("ride_set_tester", "insert into private"); locks("ride_move", "perform private.ride_clean"); assert.match(f.ride_blocked, /ride_lock\(\).*ride_stop/);
+  locks("ride_decide", "update private"); locks("ride_set_open", "update private"); locks("ride_set_tester", "insert into private"); locks("ride_move", "perform private.ride_clean"); locks("ride_here", "update private"); assert.match(f.ride_blocked, /ride_lock\(\).*ride_stop/);
   const known = ["ask", "answer", "duty", "apply", "side", "cancel", "rate", "report", "arrived", "start", "end", "decide", "move", "adult", "set_open", "set_tester", "here", "report_close", "clean", "drop", "stop"].map((x) => `ride_${x}`);
   assert.deepEqual(Object.keys(f).filter((n) => /insert into private\.|update private\.|delete from private\./.test(f[n]) && !known.includes(n)), [], "a new function that writes: does it take the lock?");
 }));
@@ -192,14 +196,24 @@ test("becoming a driver: asked, looked at by the owner, yes", () => campus(async
   assert.deepEqual(await go("teacher", "apply", { called: "Imran Example", number: "uk06 ta 3" }), { state: "waiting", name: "Imran Example", tag: "UK06 TA 3", note: "", rating: null });
   await no(go("teacher", "duty", { yes: true, device: "x" }), "not_driver"); assert.equal((await go("teacher", "here", { lat: 29.02, lng: 79.49 })).duty, false); assert.equal((await sql(`select lat from private.ride_drivers where person = '${WHO.teacher}'`))[0].lat, null);
   await ask(); assert.equal((await state("teacher")).offer, null);
-  for (const who of EVERYBODY.filter((x) => x !== "owner")) for (const [f, a] of [["drivers", {}], ["reports", {}], ["decide", { who: WHO.teacher, what: "ok", words: "" }], ["report_close", { report: 1, words: "" }], ["set_open", { yes: false }], ["testers", {}], ["set_tester", { who: WHO.asha, yes: true }]]) await refused(go(who, f, a), /not_allowed|login|permission denied/);
+  assert.equal((await go("people", "drivers")).length, 2, "who looks after people sees the drivers"); await no(go("people", "set_open", { yes: true }), "not_allowed");   // the switch is only the owner's
+  for (const who of EVERYBODY.filter((x) => !["owner", "people"].includes(x))) for (const [f, a] of [["drivers", {}], ["reports", {}], ["decide", { who: WHO.teacher, what: "ok", words: "" }], ["report_close", { report: 1, words: "" }], ["set_open", { yes: false }], ["testers", {}], ["set_tester", { who: WHO.asha, yes: true }]]) await refused(go(who, f, a), /not_allowed|login|permission denied/);
   await go("owner", "decide", { who: WHO.teacher, what: "no", words: "Bring the papers" }); let me = await go("teacher", "driver_me"); assert.deepEqual([me.state, me.note], ["none", "Bring the papers"]);
   assert.equal((await go("teacher", "apply", { called: "Imran Example", number: "UK06 TA 3" })).state, "waiting"); await go("owner", "decide", { who: WHO.teacher, what: "ok", words: "" });
   assert.equal((await go("teacher", "duty", { yes: true, device: "x" })).duty, true); await no(go("teacher", "apply", { called: "Imran", number: "OTHER 1" }), "on_duty"); await go("teacher", "duty", { yes: false, device: "" });
   assert.equal((await go("teacher", "apply", { called: "Imran", number: "OTHER 1" })).state, "waiting", "another number needs another yes");
-  const l = await go("owner", "drivers"); assert.equal(l[0].state, "waiting"); assert.deepEqual(Object.keys(l[0]).sort(), ["asked_at", "id", "name", "note", "on", "rating", "rides", "state", "tag"]);
+  const l = await go("owner", "drivers"); assert.equal(l[0].state, "waiting"); assert.deepEqual(Object.keys(l[0]).sort(), ["asked_at", "id", "name", "note", "on", "papers", "rating", "rides", "state", "tag"]);
   await no(go("owner", "decide", { who: WHO.asha, what: "ok", words: "" }), "gone"); await no(go("owner", "decide", { who: WHO.dev, what: "king", words: "" }), "failed");
 }, { near: { dev: 0.001 } }));
+
+test("nobody drives without three papers, and only the driver and the owner can open them", () => campus(async ({ go, as, sql, papers, give, ask, state }) => {
+  const three = Object.fromEntries(papers("teacher")), a = { called: "Imran", number: "UK06 TA 3" }; await no(go("teacher", "apply", { ...a, ...three }), "papers"); await give("teacher", papers("teacher").slice(1)); await no(go("teacher", "apply", { ...a, ...three }), "papers");
+  await give("dev", papers("dev")); await no(go("teacher", "apply", { ...a, ...Object.fromEntries(papers("dev")) }), "papers"); await no(go("teacher", "apply", { ...a, licence: three.insurance, registration: three.insurance, insurance: three.insurance }), "papers");
+  await give("teacher", papers("teacher")); assert.equal((await go("teacher", "apply", { ...a, ...three })).state, "waiting"); const see = (who) => as(who).rows("select name from storage.objects where bucket_id = 'driver_papers' and name like $1", [WHO.teacher + "/%"]);
+  for (const who of ["teacher", "owner", "people"]) assert.equal((await see(who)).length, 3); for (const who of ["asha", "dev", "ids"]) assert.equal((await see(who)).length, 0, who);
+  await go("owner", "decide", { who: WHO.teacher, what: "ok", words: "" }); await sql("delete from storage.objects where name = $1", [three.licence]); await no(go("teacher", "duty", { yes: true, device: "" }), "papers"); assert.equal((await go("teacher", "driver_me")).state, "papers"); await no(go("owner", "decide", { who: WHO.teacher, what: "ok", words: "" }), "papers");
+  assert.equal((await go("owner", "remind")).missing, 1); await refused(go("asha", "remind"), /not_allowed/); await ask(); assert.equal((await state("teacher")).offer, null);
+}, { near: {} }));
 
 for (const how of ["the owner stops", "the team blocks"]) for (const s of ["searching", "accepted", "arrived", "riding"]) test(`${how} the driver while a ride is ${s}`, () => campus(async ({ go, until, mine, state, sql }) => {
   const r = await until(s); if (how === "the owner stops") await go("owner", "decide", { who: WHO.dev, what: "stopped", words: "Come to the office" }); else await sql(`update public.profiles set blocked = true where id = '${WHO.dev}'`);
@@ -265,8 +279,9 @@ test("strangers get nothing and change nothing, whatever they call", () => campu
   for (const f of ["ride_move()", "ride_clean()", `ride_stop('${WHO.dev}')`, `ride_student_state('${WHO.asha}')`, `ride_driver_state('${WHO.dev}')`]) for (const who of [NOBODY, "bala"]) await refused(as(who).run(`select private.${f}`), /permission denied/);
   assert.equal((await mine()).state, "arrived"); assert.equal((await state("dev")).ride.state, "arrived");
 }));
+// ride_may_send is used in a row rule: it tells people only whether they may send papers themselves.
 test("logged-out people can call none of the functions, and tables are closed", () => campus(async ({ sql }) => {
-  assert.deepEqual(await sql("select p.oid::regprocedure::text f from pg_proc p where p.proname like 'ride\\_%' and (has_function_privilege('anon', p.oid, 'execute') or p.pronamespace = 'private'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute'))"), []);
+  assert.deepEqual(await sql("select p.oid::regprocedure::text f from pg_proc p where p.proname like 'ride\\_%' and (has_function_privilege('anon', p.oid, 'execute') or p.pronamespace = 'private'::regnamespace and p.proname <> 'ride_may_send' and has_function_privilege('authenticated', p.oid, 'execute'))"), []);
   assert.deepEqual(await sql("select relname from pg_class where relnamespace = 'private'::regnamespace and relkind = 'r' and relname like 'ride%' and not relrowsecurity"), []);
   assert.deepEqual(await sql("select oid::regprocedure::text f from pg_proc where proname like 'ride\\_%' and not coalesce('search_path=\"\"' = any (proconfig), false)"), []);
 }));
@@ -336,5 +351,5 @@ test("the app's own file (campus/tuktuk/rides.js) and this database fit together
   assert.equal((await dev.start(r.id, code)).state, "riding"); assert.equal((await asha.cancel(r.id, "x").catch((x) => x)).code, "riding"); assert.equal((await dev.end(r.id)).state, "done"); assert.equal(seen.ride.state, "done");
   await asha.rate(r.id, 5, "good"); await asha.report(r.id, "other", ""); await dev.rate(r.id, 5); assert.equal((await asha.mine()).my_stars, 5); assert.equal((await dev.today()).rides[0].id, r.id); assert.equal((await asha.history())[0].id, r.id);
   const [x] = await owner.reports(); await owner.closeReport(x.id, "ok"); assert.equal((await owner.reports()).length, 0); assert.equal((await owner.drivers()).length, 3); assert.equal(await asha.open(), true); await owner.setTester(WHO.asha, true); assert.equal((await owner.testers())[0].id, WHO.asha); assert.equal(await owner.setOpen(false), false); assert.equal(await asha.allowed(), true); assert.equal((await dev.duty(true, "p").catch((y) => y)).say, "Booking is not open yet."); assert.equal((await asha.setOpen(true).catch((y) => y)).code, "not_allowed"); await owner.decide(WHO.dev, "stopped", "why"); assert.deepEqual(plain(await dev.me()), { state: "stopped", name: "Ramesh Example", tag: "UK06 TA 1", note: "why", rating: null });
-  assert.equal((await asha.drivers().catch((y) => y)).code, "not_allowed"); assert.equal(await asha.adult(), true); assert.equal((await asha.apply({ name: "Asha", tag: "UK06" }).catch((y) => y)).code, "not_driver"); assert.equal((await dev.duty(true, "").catch((y) => y)).code, "blocked"); stop(); off();
+  assert.equal((await asha.drivers().catch((y) => y)).code, "not_allowed"); assert.equal(await asha.adult(), true); assert.equal((await asha.apply({ name: "Asha", tag: "UK06", papers: { licence: "a", registration: "b", insurance: "c" } }).catch((y) => y)).code, "not_driver"); assert.equal((await dev.duty(true, "").catch((y) => y)).code, "blocked"); stop(); off();
 }));
