@@ -144,12 +144,14 @@
     addEventListener("resize", layout);
 
     // --- Layers over the map: whole pages and cards. The phone's back button closes the upper one. ---
+    // A page that was reloaded with a layer open still has its mark in the history; without this the next layer could not be closed.
+    history.replaceState(null, "");
     const open = [];
     const closeTop = () => { const l = open.pop(); if (!l) return; l.n.remove(); root.classList.toggle("over", !!open.length); l.done(l.value); };
     addEventListener("popstate", () => { if (open.length && (!history.state || (history.state.tt || 0) < open.length)) closeTop(); });
     const layer = (n) => new Promise((done) => {
       const l = { n, done, value: null }; $(".tt-toast").hidden = true; open.push(l); layers.append(n); root.classList.add("over"); history.pushState({ tt: open.length }, "");
-      n.close = (v) => { if (open[open.length - 1] !== l) return; l.value = v == null ? null : v; history.back(); };
+      n.close = (v) => { if (open[open.length - 1] !== l) return; l.value = v == null ? null : v; n.style.display = "none"; history.back(); };   // gone at once: a second tap must not choose something else
       const f = n.querySelector("[autofocus],h2"); if (f) { if (f.tagName === "H2") f.tabIndex = -1; f.focus({ preventScroll: true }); }
     });
     u.page = (title, html, setup) => { const n = el(`<div class="tt-full" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><a class="tt-sos" href="tel:112" style="margin-left:auto" aria-label="Emergency: call 112">112</a><button class="tt-x" data-x aria-label="${hi("बंद करें / Close", "Close")}">${I.x}</button></header>${html}</div>`), p = layer(n); n.querySelector("[data-x]").onclick = () => n.close(); setup(n); return p; };
