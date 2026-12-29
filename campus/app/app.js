@@ -121,10 +121,11 @@
       <section class="sky sunny ${mood}" style="--sky:${A.skyColours(alt).join()}">${A.sunrise(alt, still)}<i class="orb" aria-hidden="true" hidden></i><i class="wxfog"></i><i class="rain" hidden></i><a class="skytap" href="#sky" tabindex="-1" aria-hidden="true"></a><a class="wxl" href="#sky"><b data-wx>Weather</b><span>${now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</span></a><p class="by">Poster by Teertha Sri Rathod. <a href="#next">Make yours</a></p></section>
       ${driver ? '<a class="btn main wide" href="#driver">ड्यूटी चालू करें / Go on duty</a>' : ""}
       ${next ? `<a class="next" href="#learn/${encodeURIComponent(next[0])}"><span class="num">${n || "!"}</span><span><b>${n ? (n === 1 ? "day to your exam" : "days to your exam") : "Exam today"}</b><small>${esc(next[1])}</small></span></a>` : ""}
-      <nav class="apps" aria-label="Sections">${EX ? tile("exams", "Exams") : ""}${web ? tile("tuk", "Tuk-tuk", TUK) : tile("learn", "Study")}${tile("fees", "Fees")}${tile("hostels", "Hostels")}${tile("gym", "Gym")}${tile("colleges", "Colleges")}${tile("asks", "Ask")}${tile("help", "Help")}</nav>
+      <nav class="pair" aria-label="Market and tuk-tuk"><a class="t-m" href="#market"><i>${icon("market")}</i><b>Market</b><small>Shops and prices</small></a>${web ? `<a class="t-b" href="${TUK}"><i>${icon("tuk")}</i><b>Tuk-tuk</b><small>Rides on the campus</small></a>` : ""}</nav>
       <div data-survey></div><div data-push></div><div data-asks></div>
       <div data-fresh></div><div data-wants></div>
       <div data-talk></div><div data-people></div><div data-put></div>
+      <nav class="apps" aria-label="Sections">${EX ? tile("exams", "Exams") : ""}${tile("learn", "Study")}${tile("fees", "Fees")}${tile("hostels", "Hostels")}${tile("gym", "Gym")}${tile("colleges", "Colleges")}${tile("asks", "Ask")}${tile("help", "Help")}</nav>
       ${driver ? "" : `<div class="duos">${A.gymCard()}${A.cloud.session ? A.seniorStrip() : ""}</div>`}
       <a class="film" href="#campus"><b>Campus in 3D</b><small>Fly over Pantnagar</small></a>
       ${oldCard()}
