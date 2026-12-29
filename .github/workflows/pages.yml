@@ -1,5 +1,5 @@
 # Tests and publishes the Campus App, the tuk-tuk map and the 3D campus to GitHub Pages (gh-pages branch) on every change on main.
-# The first address of the app holds a copy of the result and must be updated too: docs/app.md, "Two addresses".
+# Every change is tested before it comes here (app.yml). The older address copies the result by itself: docs/publishing.md.
 name: pages
 
 on:
@@ -28,6 +28,8 @@ concurrency:
 
 jobs:
   publish:
+    # Started by hand it could run on any branch. Only main may go live.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +42,7 @@ jobs:
           npm ci
           npm run build
       - name: Check the tuk-tuk radar and the campus app
-        run: node --test tools/tuktuk.test.mjs tools/app.test.mjs
+        run: node --test tools/*.test.mjs
       - name: Build the site
         # Optional: these win over campus/tuktuk/config.json. Use the publishable (anon) key, never a secret one.
         env:
