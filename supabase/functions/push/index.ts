@@ -1,4 +1,4 @@
-// Sends notifications. GET gives the app the public key. POST comes from the database only (see the notifications migration).
+// Sends notifications. An alert about a ride brings its own `ttl` (seconds) and `urgent`: it is worthless a minute later. GET gives the app the public key. POST comes from the database only (see the notifications migration).
 import { encrypt, newKey, vapid } from "./webpush.js";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!, KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -25,11 +25,11 @@ const handle = async (req: Request) => {
     if (req.method !== "POST" || !same(req.headers.get("x-hook") || "", c.hook) || !c.public) return reply({ error: "no" }, 403);
     const { what, id, page } = await req.json(), job = await rpc("push_job", { what, row_id: String(id), page: Number(page) || 0 });
     if (!job) return reply({ sent: 0 });
-    const text = JSON.stringify({ title: job.title, body: job.body, url: job.url, tag: job.tag }), signed = new Map<string, Promise<string>>(), gone: string[] = [], list = job.to; let sent = 0, failed = 0;
+    const text = JSON.stringify({ title: job.title, body: job.body, url: job.url, tag: job.tag }), urgent = !!job.urgent || what === "message", ttl = String(job.ttl || (what === "message" ? 172800 : 86400)), signed = new Map<string, Promise<string>>(), gone: string[] = [], list = job.to; let sent = 0, failed = 0;
     const one = async (s: { e: string; k: string; a: string }) => {
       try {
         const o = new URL(s.e).origin; if (!signed.has(o)) signed.set(o, vapid(o, c.public, c.private, CONTACT));
-        const r = await fetch(s.e, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(10000), headers: { Authorization: await signed.get(o)!, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: what === "message" ? "172800" : "86400", Urgency: what === "message" ? "high" : "normal" }, body: await encrypt(text, s.k, s.a) });
+        const r = await fetch(s.e, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(10000), headers: { Authorization: await signed.get(o)!, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: ttl, Urgency: urgent ? "high" : "normal" }, body: await encrypt(text, s.k, s.a) });
         if (r.ok) sent++; else { failed++; if (r.status === 404 || r.status === 410) gone.push(s.e); else console.error("push", o, r.status, (await r.text()).slice(0, 200)); }
       } catch (e) { failed++; console.error("push", String(e).slice(0, 200)); }
     };
