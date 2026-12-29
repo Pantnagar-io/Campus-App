@@ -111,19 +111,6 @@
   const POSTER = `mailto:teerthasrirathodbanoth@gmail.com?subject=${encodeURIComponent("My poster for the Pantnagar Campus app")}&body=${encodeURIComponent("My name, as it should appear under the poster:\nMy batch and college:\nWhat the poster shows:\n\nI made this poster myself and the app may show it with my name.\n\n(Attach your poster to this email.)")}`;
   A.skyScreen({ S });
   S.next = () => page("Coming next", `<h2 style="margin-top:8px">Your ideas will be brought to life</h2><p>Make your own poster of Pantnagar. If it is chosen, everybody sees it when they open the app, with your name under it.</p><div class="sunpic" role="img" aria-label="The campus roads as a rising sun, with the statue of Pant ji in the middle"><img src="sun.webp" alt="">${A.pantji()}</div><p class="dim" style="text-align:center">This poster was made by Teertha Sri Rathod.<br>The next one could say your name.</p><ul class="dots"><li>Draw it, paint it, photograph it or make it on a computer.</li><li>Upright, like a phone screen. Leave the top calm for the greeting.</li><li>Your own work only: no copied pictures, no logos.</li></ul><a class="btn main" href="${POSTER}">Submit your poster</a><button class="btn" data-invite>Ask your friends</button><p class="dim">This opens your email. Attach the poster and send it. We read every one.</p>`) || ($("[data-invite]").onclick = invite);
-  // Until booking is open, the tile says when it comes. The owner and the testers get through at once, and everybody as soon as the switch is on.
-  A.tukWhen = (day) => (day < "2027-01-04" ? "Coming on Monday" : day === "2027-01-04" ? "Coming today" : "");
-  let tukOpen = null;
-  const tukTile = async (t) => {
-    if (!t) return; const R = (window.TukTuk || {}).rides, ask = async () => { if (tukOpen !== true && A.cloud.session && R) try { tukOpen = await R.allowed(); } catch { /* no internet: as it was */ } return tukOpen; };
-    const word = () => { const s = $("small", t); if (s) s.textContent = tukOpen ? "Book a ride" : A.tukWhen(today()) || (tukOpen === false ? "Coming soon" : "Rides on the campus"); };
-    t.onclick = async (e) => {
-      const when = A.tukWhen(today()); if (tukOpen || (!when && tukOpen === null)) return; e.preventDefault();
-      if (await ask()) { location.href = TUK; return; }
-      const d = A.sheet(`<div style="text-align:center"><i class="found t-b" style="margin:4px auto 10px;display:grid;width:84px;height:84px">${icon("tuk")}</i><h2 style="margin:0">${when || "Coming soon"}</h2><p>Say where to, and the nearest tuk-tuk comes to you. You pay the driver in cash.</p></div><button class="btn main wide" data-ok>OK</button><a class="btn wide" href="#driver" data-ok>टुक-टुक चलाते हैं? / I drive a tuk-tuk</a>`); for (const b of d.querySelectorAll("[data-ok]")) b.addEventListener("click", () => d.close());
-    };
-    await ask(); if (t.isConnected) word();
-  };
   S.home = () => {
     const now = new Date(), next = EX ? A.myExams(EX.rows, myCodes()).find((r) => r[2] >= today()) : null, n = next && A.daysTo(today(), next[2]);
     const alt = A.sun(+now).alt, me = A.cloud.profile || getMe(), name = me && me.name ? me.name.trim().split(/\s+/)[0].slice(0, 16) : "", still = S.home.seen; S.home.seen = true;
@@ -134,7 +121,7 @@
       <section class="sky sunny ${mood}" style="--sky:${A.skyColours(alt).join()}">${A.sunrise(alt, still)}<i class="orb" aria-hidden="true" hidden></i><i class="wxfog"></i><i class="rain" hidden></i><a class="skytap" href="#sky" tabindex="-1" aria-hidden="true"></a><a class="wxl" href="#sky"><b data-wx>Weather</b><span>${now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</span></a><p class="by">Poster by Teertha Sri Rathod. <a href="#next">Make yours</a></p></section>
       ${driver ? '<a class="btn main wide" href="#driver">ड्यूटी चालू करें / Go on duty</a>' : ""}
       ${next ? `<a class="next" href="#learn/${encodeURIComponent(next[0])}"><span class="num">${n || "!"}</span><span><b>${n ? (n === 1 ? "day to your exam" : "days to your exam") : "Exam today"}</b><small>${esc(next[1])}</small></span></a>` : ""}
-      <nav class="pair" aria-label="Market and tuk-tuk"><a class="t-m" href="#market"><i>${icon("market")}</i><b>Market</b><small>Shops and prices</small></a>${web ? `<a class="t-b" href="${driver ? "#driver" : TUK}" data-tuk><i>${icon("tuk")}</i><b>Tuk-tuk</b><small>${driver ? "For drivers" : A.tukWhen(today()) || "Rides on the campus"}</small></a>` : ""}</nav>
+      <nav class="pair" aria-label="Market and tuk-tuk"><a class="t-m" href="#market"><i>${icon("market")}</i><b>Market</b><small>Shops and prices</small></a>${web ? `<a class="t-b" href="${TUK}"><i>${icon("tuk")}</i><b>Tuk-tuk</b><small>Rides on the campus</small></a>` : ""}</nav>
       <div data-survey></div><div data-push></div><div data-asks></div>
       <div data-fresh></div><div data-wants></div>
       <div data-talk></div><div data-people></div><div data-put></div>
@@ -145,7 +132,6 @@
       <div data-count></div>
       <div class="acts"><a class="btn" href="#share">Invite friends</a>${A.cloud.session ? '<a class="btn" href="#feedback">Feedback</a>' : ""}<a class="btn" href="#more">Everything else</a></div>
       <p class="foot">Made by students. Not an official university service. The sun is drawn from the campus roads, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. <a href="mailto:teerthasrirathodbanoth@gmail.com?subject=Pantnagar%20Campus%20app%3A%20my%20idea">Suggest an idea</a></p>`;
-    if (!driver) tukTile($("[data-tuk]"));
     A.badge($("[data-unread2]")); if (inn) A.cloud.cardSweep(); if (inn) A.groupAsks($("[data-asks]")).then(() => A.teamHome($("[data-asks]")));
     A.homeWeather(); A.shutters(); setTimeout(() => { if (!A.gate() && (location.hash === "#home" || !location.hash)) { A.whatsNew(); A.askBought(); A.marketAd().finally(A.askId); } }, 1400);
     A.surveyCard($("[data-survey]")); A.homeGroups($("[data-people]")); A.talkCard($("[data-talk]")); A.countLine($("[data-count]")); A.pushCard($("[data-push]")); A.fresh($("[data-fresh]")); A.wantRows($("[data-wants]")); putCard($("[data-put]"));
