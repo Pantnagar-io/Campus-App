@@ -30,7 +30,8 @@
     return "";
   };
   // Many thin lines across the picture, straight and slightly tilted. The light is judged around each point, so shadows do not matter.
-  A.findBarcode = (px, w, h) => {
+  // It gives the word back after each line, so that the page stays alive while a photo without a barcode is searched.
+  A.seekBarcode = function* (px, w, h) {
     const line = (at, n) => {
       const v = new Float32Array(n), s = new Float32Array(n + 1); for (let i = 0; i < n; i++) { v[i] = at(i); s[i + 1] = s[i] + v[i]; }
       const R = Math.max(14, Math.round(n / 28)), runs = []; let on = null, len = 0, first = false;
@@ -44,9 +45,19 @@
         // from the middle outwards
         const mid = LINES / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) / 1, c = mid / LINES * m, at = (i) => { const o = c + (i - n / 2) * tilt; let t = 0; for (let q = -1; q < 2; q++) { const y = Math.max(0, Math.min(m - 1, Math.round(o + q))); t += side ? px[i * w + y] : px[y * w + i]; } return t / 3; };
         if (mid <= 0 || mid >= LINES) continue; const [runs, first] = line(at, n); if (runs.length < 25) continue;
-        const a = A.code128(runs, first); if (a) return { text: a, dir: side ? 3 : 0 }; const z = A.code128(...back(runs, first)); if (z) return { text: z, dir: side ? 1 : 2 };
+        yield; const a = A.code128(runs, first); if (a) return { text: a, dir: side ? 3 : 0 }; const z = A.code128(...back(runs, first)); if (z) return { text: z, dir: side ? 1 : 2 };
       }
     }
     return null;
+  };
+  A.findBarcode = (px, w, h) => { const s = A.seekBarcode(px, w, h); let r; do r = s.next(); while (!r.done); return r.value; };
+  // Why nothing could be read: "blank" (a wall, a table, the dark), "blur" (no sharp edge anywhere), or "" (a clear picture of something).
+  A.photoFault = (px, w, h) => {
+    const at = (l, q) => l.sort((a, b) => a - b)[Math.floor((l.length - 1) * q)] || 0, B = Math.max(4, Math.round(Math.max(w, h) / 90)), cols = Math.floor(w / B), rows = Math.floor(h / B), grid = [], step = [], edge = [];
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { let t = 0; for (let j = 0; j < B; j += 2) for (let i = 0; i < B; i += 2) t += px[(y * B + j) * w + x * B + i]; grid.push(t / Math.ceil(B / 2) ** 2); }
+    for (let y = 1; y < rows; y++) for (let x = 1; x < cols; x++) step.push(Math.abs(grid[y * cols + x] - grid[y * cols + x - 1]), Math.abs(grid[y * cols + x] - grid[(y - 1) * cols + x]));
+    if (at(step, 0.97) < 9) return "blank";
+    for (let y = 1; y < h - 1; y += 3) for (let x = 1; x < w - 1; x += 3) { const i = y * w + x; edge.push(Math.abs(4 * px[i] - px[i - 1] - px[i + 1] - px[i - w] - px[i + w])); }
+    return at(edge, 0.985) < 22 ? "blur" : "";
   };
 })();

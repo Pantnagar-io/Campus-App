@@ -28,6 +28,8 @@
 
   A.surveyScreens = ({ S, app, $, page, esc, ul, icon, toast, onForm }) => {
     const live = () => C.on && C.session && C.profile && C.profile.ready, here = () => location.hash, boss = () => live() && C.profile.admin;
+    // Only a teammate with the power for it may write surveys and read the answers.
+    const mayAsk = async () => { if (!boss()) { location.replace("#home"); return false; } const at = here(), yes = await A.may("news"); if (here() !== at) return false; if (!yes) page("Surveys", '<p>Surveys are written by teammates with the power "Notices and surveys". The owner gives it under Team.</p><a class="btn" href="#team">Team</a>', "#dashboard"); return yes; };
     const failed = (box, e, again) => { box.innerHTML = `<p class="err" role="alert">${esc(C.say(e))}</p><button class="btn" data-again>Try again</button>`; box.querySelector("[data-again]").onclick = again; };
     const sure = (b, ask, fn) => { b.onclick = async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = ask; return; } b.disabled = true; try { await fn(); } catch (e) { b.disabled = false; toast(C.say(e)); } }; };
 
@@ -56,12 +58,12 @@
     const KEEP = "pantnagar-app:v1:survey-draft", blank = () => ({ title: "", qs: [{ t: "", k: "one", o: "" }], roles: [], college: "" });
     const load = () => { try { const d = JSON.parse(localStorage.getItem(KEEP)); return d && Array.isArray(d.qs) ? { ...blank(), ...d } : blank(); } catch { return blank(); } }, keep = (d) => { try { localStorage.setItem(KEEP, JSON.stringify(d)); } catch { /* typed again next time */ } };
     S.surveys = async () => {
-      if (!boss()) { location.replace("#home"); return; }
+      if (!(await mayAsk())) return;
       const at = here(); page("Surveys", '<a class="btn main" href="#surveys/new">Write a survey</a><div data-box><p class="dim">Loading…</p></div>', "#dashboard");
       try { const l = await C.surveys(); if (here() === at) $("[data-box]").innerHTML = l.length ? ul(l.map((v) => `<li><a href="#surveys/${v.id}"><span><b>${esc(v.title)}</b><small>To ${esc(A.audienceText(v.audience))}, ${new Date(v.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</small></span><span class="tag${v.open ? " g" : ""}">${v.open ? "Open" : "Closed"}</span></a></li>`).join("")) : "<p>None yet. Yours will reach people on their home screen, and as a notification if they turned those on.</p>"; } catch (e) { if (here() === at) failed($("[data-box]"), e, S.surveys); }
     };
-    S["surveys/new"] = () => {
-      if (!boss()) { location.replace("#home"); return; }
+    S["surveys/new"] = async () => {
+      if (!(await mayAsk())) return;
       const d = load();
       const box = (q, i) => `<fieldset class="qbox"><legend>Question ${i + 1}</legend><label>Question<input data-f="t" data-i="${i}" maxlength="200" autocomplete="off" value="${esc(q.t)}"></label><label>How do they answer?<select data-f="k" data-i="${i}">${Object.entries(A.QKIND).map(([k, t]) => `<option value="${k}"${k === q.k ? " selected" : ""}>${t}</option>`).join("")}</select></label>${q.k === "one" || q.k === "many" ? `<label>Answers <small>(one on each line)</small><textarea data-f="o" data-i="${i}" rows="4">${esc(q.o)}</textarea></label>` : ""}${d.qs.length > 1 ? `<button type="button" class="plain" data-rm="${i}">Remove this question</button>` : ""}</fieldset>`;
       const draw = () => {
@@ -78,7 +80,7 @@
       draw();
     };
     S["surveys/id"] = async (id) => {
-      if (!boss() || !C.isId(id)) { location.replace("#home"); return; }
+      if (!C.isId(id)) { location.replace("#home"); return; } if (!(await mayAsk())) return;
       const at = here(); page("Answers", '<div data-box><p class="dim">Loading…</p></div>', "#surveys");
       let v, r; try { [v, r] = await Promise.all([C.surveys().then((l) => l.find((x) => x.id === id)), C.results(id)]); } catch (e) { if (here() === at) failed($("[data-box]"), e, () => S["surveys/id"](id)); return; }
       if (here() !== at) return; if (!v) { location.replace("#surveys"); return; }

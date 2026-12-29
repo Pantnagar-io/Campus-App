@@ -1,10 +1,10 @@
 /* Installing, shown on a small phone: where to tap, one step after the other, again and again. Drawn with page elements, so it needs no video.
-   Only for browsers without an install button of their own (iPhone, and Android browsers other than Chrome). */
+   Only for iPhone and iPad: Apple gives web pages no install button. Android never sees it. */
 (() => {
   "use strict";
   const A = (window.CampusApp = window.CampusApp || {});
   const I = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const SHARE = I('<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>'), DOTS = I('<path d="M5 12h.01M12 12h.01M19 12h.01"/>', 4), UP = I('<path d="M12 5h.01M12 12h.01M12 19h.01"/>', 4), PLUS = I('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>');
+  const SHARE = I('<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>'), DOTS = I('<path d="M5 12h.01M12 12h.01M19 12h.01"/>', 4), PLUS = I('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>');
   const LOGO = '<img src="logo-poster-192.png" alt="">', site = `<div class="fsite">${LOGO}<b>Pantnagar Campus</b><i></i><i></i></div>`;
   const row = (t, i, on) => `<p class="${on ? "on" : ""}"><span>${t}</span>${i}</p>`, grey = '<p class="g"><span></span></p>';
   const sheet = `<div class="fsheet">${grey}${grey}${row("Add to Home Screen", PLUS, 1)}${grey}</div>`, add = `<div class="fsheet full"><header><u>Cancel</u><u class="on">Add</u></header><div class="fadd">${LOGO}<b>Pantnagar</b></div></div>`;
@@ -19,8 +19,6 @@
     ioschrome: [[page(bar("top", "", SHARE)), 87, 8, "Tap <b>Share</b> at the top, beside the address"], ...end],
     iosother: [[page(bar("low", "", DOTS)), 86, 92, "Open the browser menu"], [page(bar("low", "", DOTS), `<div class="fmenu low">${row("Share", SHARE, 1)}${grey}${grey}</div>`), 62, 51, "Tap <b>Share</b>"], ...end],
     inapp: [[page(bar("top", "", "")) + '<div class="fbtn">Open in Safari</div>', 50, 78, "Tap <b>Open in Safari</b> below"], [page(bar("low", "", DOTS)) + '<div class="fbtn">Install the app</div>', 50, 74, "In Safari, tap <b>Install the app</b>. It shows the rest"]],
-    tochrome: [[page(bar("top", "", "")) + '<div class="fbtn">Open in Chrome</div>', 50, 78, "Tap <b>Open in Chrome</b> below"], [page(bar("top", "", UP)) + '<div class="fbtn">Install the app</div>', 50, 78, "In Chrome, tap <b>Install the app</b>"], [page(bar("top", "", UP), '<div class="fask"><b>Install app</b><span>Pantnagar</span><u class="on">Install</u></div>'), 78, 60, "Tap <b>Install</b>"], [home, 0, 0, "Done. Open <b>Pantnagar</b> from your home screen"]],
-    chrome: [[page(bar("top", "", UP)), 88, 8, "Tap <b>⋮</b> at the top right"], [page(bar("top", "", UP), `<div class="fmenu top">${grey}${grey}${row("Add to Home screen", PLUS, 1)}${grey}</div>`), 62, 34, "Tap <b>Add to Home screen</b>"], [page(bar("top", "", UP), '<div class="fask"><b>Install app</b><span>Pantnagar</span><u class="on">Install</u></div>'), 78, 60, "Tap <b>Install</b>"], [home, 0, 0, "Done. Open <b>Pantnagar</b> from your home screen"]],
   };
   // Puts the film into `box` and runs it until the box is gone. A tap on a dot shows that step and stays there a little longer.
   A.playFilm = (box, kind) => {
