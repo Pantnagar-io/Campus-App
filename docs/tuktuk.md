@@ -34,7 +34,7 @@ Booking has a switch on the owner's page. While it is closed, only the owner and
 | A driver's position: only the newest one, only on duty | Until duty ends, or 2 minutes without a new one |
 | A ride: places, times, people, how it ended, stars | The exact points 24 hours after the end, the rest 90 days. Longer only while a report is open |
 | A driver: name, number, approved or stopped, note | Until the account is deleted |
-| Photos of the driver's licence, registration and insurance (private, only for the driver and the owner) | While the person drives: until new ones are sent, the owner says no, or the account is deleted |
+| Photos of the driver's licence, registration and insurance (private, only for the driver and the people of the team with the power "people") | While the person drives: until new ones are sent, the owner says no, or the account is deleted |
 | A student's position | Never. Only the start of the ride |
 
 People who are logged in see free tuk-tuks as points rounded to about 100 m, without a name. Nobody is shown a phone number or email. Deleting an account deletes all of it. The [privacy policy](../campus/legal/privacy.html) says the same: change both together, and `A.TERMS` in `campus/app/who.js` with its date.
