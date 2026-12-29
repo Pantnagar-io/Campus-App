@@ -1,4 +1,4 @@
-// Checks the tuk-tuk radar's logic on the real campus data, without a browser: node --test tools/tuktuk.test.mjs
+// Checks the logic of the tuk-tuk rides' map and pages on the real campus data, without a browser: node --test tools/tuktuk.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fs from "node:fs";
@@ -12,7 +12,7 @@ const D = readCampus(root);
 const box = { crypto: globalThis.crypto, console, setInterval, clearInterval, setTimeout, atob, Date, Math, addEventListener() {}, navigator: { onLine: true } };
 box.window = box;
 vm.createContext(box);
-for (const f of ["radarGeo.js", "radarSync.js"]) vm.runInContext(fs.readFileSync(path.join(root, "campus/tuktuk", f), "utf8"), box);
+for (const f of ["radarGeo.js"]) vm.runInContext(fs.readFileSync(path.join(root, "campus/tuktuk", f), "utf8"), box);
 const TT = box.TukTuk, geo = TT.createGeo(D);
 
 test("projection matches the twin and reverses", () => {
@@ -45,62 +45,32 @@ test("road distance is at least the straight line, symmetric, and finite in the 
     if (a.kind === "hostel" && b.kind === "hostel") assert.ok(Math.abs(d - e) < 400);
   }
 });
-test("the soonest free tuk-tuk is asked first, then the next one", () => {
-  const t = (id, min, o = {}) => ({ id, min, d: min * 250, seats: "empty", dir: "stopped", to: [], age: 3, ...o });
-  const list = [t("far", 9), t("full", 1, { seats: "full" }), t("quiet", 1, { age: 50 }), t("busy", 2, { to: ["w9"] }), t("near", 3), t("away", 3, { dir: "away" })];
-  const pick = (tried) => TT.pickTuk(list.slice(), tried, 1e6);
-  assert.equal(pick({}).id, "near");
-  assert.equal(pick({ near: 1e6 - 1000 }).id, "away");
-  assert.equal(pick({ near: 1e6 - 95e3 }).id, "near");
-  assert.equal(pick({ near: 1e6 - 3, away: 1e6 - 9, busy: 1e6 - 2, far: 1e6 - 1 }).id, "away");
-  assert.equal(TT.pickTuk([list[1], list[2]], {}, 1e6), null);
-});
-test("a made-up tuk-tuk that says yes really arrives", () => {
-  let last = {};
-  const sim = TT.createSim(geo, (ev, p) => { if (ev === "ping") last[p.id] = p; }), at = geo.popular.find((p) => p.label === "Library"), r = geo.nearestRoad(at.x, at.z, 300, true);
-  sim.come("sim-1", "wait-1", r.x, r.z);
-  const c = sim.cars[1], d0 = c.goal(...[geo.GN[geo.GE[c.k][0] * 2], geo.GN[geo.GE[c.k][0] * 2 + 1]]);
-  for (let i = 0; i < 900 && !c.there; i++) sim.step(1);
-  const v = geo.GE[c.k][c.dir > 0 ? 0 : 1];
-  assert.ok(c.there && c.goal(geo.GN[v * 2], geo.GN[v * 2 + 1]) < Math.min(80, d0), "arrives");
-});
-test("direction: coming, leaving, parked", () => {
-  const dist = (x) => Math.abs(x), at = (x, heading, speed) => ({ x, z: 0, heading, speed });
-  assert.equal(TT.direction([{ d: 500 }, { d: 420 }], at(420, 270, 5), dist), "toward");
-  assert.equal(TT.direction([{ d: 300 }, { d: 380 }], at(380, 90, 5), dist), "away");
-  assert.equal(TT.direction([{ d: 300 }], at(300, 270, 5), dist), "toward");
-  assert.equal(TT.direction([{ d: 300 }], at(300, 90, 5), dist), "away");
-  assert.equal(TT.direction([{ d: 300 }, { d: 302 }], at(300, 90, 0.2), dist), "stopped");
-  assert.equal(TT.etaMin(1260, 0), 5);
-});
-test("demo tuk-tuks stay on roads a tuk-tuk can use", () => {
-  const sim = TT.createSim(geo, () => {}), drive = sim.driver();
-  assert.ok(sim.ok.size > 200);
-  for (const c of sim.cars) assert.ok(geo.drivable[c.k]);
-  const f = drive();
-  assert.ok(geo.inside(f.lat, f.lng) && geo.nearestRoad(...geo.toXZ(f.lat, f.lng), 5, true));
-});
-test("nearby waiting students make one stop", () => {
-  const g = geo.cluster([{ id: "a", x: 0, z: 0, n: 2 }, { id: "b", x: 30, z: 10, n: 1 }, { id: "c", x: 400, z: 0, n: 4 }]);
-  assert.deepEqual([...g.map((c) => c.n)], [3, 4]);
-});
-test("messages from strangers are cleaned or dropped", () => {
-  const p = { id: "abc", lat: 29.02, lng: 79.49, tag: "<img src=x>" + "A".repeat(50), name: "R\u0000am", seats: "lots", speed: 9e9, heading: -90 };
-  const c = TT.cleanPing(p, geo.inside);
-  assert.ok(c.tag.length <= 14 && !/[<>]/.test(c.tag) && c.name === "Ram" && c.seats === "empty" && c.speed === 25 && c.heading === 270);
-  for (const bad of [null, {}, { ...p, id: "a b" }, { ...p, lat: 12 }, { ...p, lat: NaN }, { ...p, lng: "79.4" }]) assert.equal(TT.cleanPing(bad, geo.inside), null);
-  assert.equal(TT.cleanWait({ id: "abc", lat: 29.02, lng: 79.49, n: 99, left: 1e9 }, geo.inside).left, 600);
-  assert.equal(TT.cleanWait({ id: "abc", lat: 29.02, lng: 79.49, n: 99 }, geo.inside).n, 4);
-});
-test("late messages, own echoes and endings", () => {
-  const s = TT.createSync({ inside: geo.inside }), p = { id: "abc", lat: 29.02, lng: 79.49, seats: "few", ts: 2000 };
-  s.receive("ping", p); s.receive("ping", { ...p, seats: "full", ts: 1000 });
-  assert.equal(s.tuks.get("abc").seats, "few");
-  s.receive("off", { id: "abc" }); assert.equal(s.tuks.size, 0);
-  s.own("abc"); s.receive("ping", p); assert.equal(s.tuks.size, 0);
-  s.destroy();
-});
 test("secret Supabase keys are refused", () => {
   const jwt = (role) => "x." + Buffer.from(JSON.stringify({ role })).toString("base64url") + ".y";
-  for (const f of [isSecretKey, TT.isSecretKey]) { assert.equal(f(jwt("service_role")), true); assert.equal(f("sb_secret_1"), true); assert.equal(f(jwt("anon")), false); assert.equal(f("sb_publishable_1"), false); }
+  { const f = isSecretKey; assert.equal(f(jwt("service_role")), true); assert.equal(f("sb_secret_1"), true); assert.equal(f(jwt("anon")), false); assert.equal(f("sb_publishable_1"), false); }
+});
+test("the way follows roads a tuk-tuk can use, from place to place", () => {
+  const P = geo.popular;
+  for (const a of P) for (const b of P) {
+    if (a === b) continue;
+    const w = geo.route(a.x, a.z, b.x, b.z), straight = Math.hypot(a.x - b.x, a.z - b.z), n = w.p.length;
+    let sum = 0; for (let i = 2; i < n; i += 2) sum += Math.hypot(w.p[i] - w.p[i - 2], w.p[i + 1] - w.p[i - 1]);
+    assert.ok(n > 4 && Math.abs(sum - w.m) < 2, `${a.label} to ${b.label}: ${sum} and ${w.m}`);
+    assert.ok(w.m < straight * 4 + 400, `${a.label} to ${b.label} is no detour`);
+    for (let i = 0; i < n; i += 2) assert.ok(geo.nearestRoad(w.p[i], w.p[i + 1], 5, true), "on a road");
+  }
+  assert.equal(TT.etaMin(1260, 0), 5);
+});
+const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+test("the published page has no made-up rides, no public channel, and the 3D campus neither", () => {
+  assert.doesNotMatch(read("campus/tuktuk/index.html"), /<script src="rideFake/); assert.doesNotMatch(read("campus/app/index.html"), /rideFake/); assert.doesNotMatch(read("tools/make_site.mjs"), /fake|preview/i);
+  for (const f of ["campus/index.html", "GBPUAT-Campus-3D.html", ...["index.html", "uiOverlay.js", "rideStudent.js", "rideDriver.js"].map((x) => "campus/tuktuk/" + x)]) assert.doesNotMatch(read(f), /tuktuk:live|students:waiting|createSync/, f);
+});
+test("made-up rides start only on this computer and only when asked for", () => {
+  const run = (hostname, search) => { const b = { URLSearchParams, location: { hostname, search, hash: "#student" }, navigator: {}, localStorage: { getItem: () => null, setItem() {} }, BroadcastChannel: class { postMessage() {} }, setInterval() {}, setTimeout() {}, clearInterval, Math, Date, JSON }; b.window = b; vm.createContext(b); vm.runInContext(read("campus/tuktuk/rideFake.js"), b); return !!(b.TukTuk && b.TukTuk.rides); };
+  assert.equal(run("localhost", "?fake"), true); assert.equal(run("localhost", ""), false); assert.equal(run("pantnagar-io.github.io", "?fake"), false); assert.equal(run("localhost.example.org", "?fake"), false);
+});
+test("old links keep working", () => {
+  const b = { location: { hash: "" }, navigator: { userAgent: "" }, URLSearchParams }; b.window = b; vm.createContext(b); vm.runInContext(read("campus/tuktuk/uiOverlay.js"), b); const h = (s) => JSON.parse(JSON.stringify(b.TukTuk.parseHash(s)));
+  assert.deepEqual(h("#student"), { role: "student", auto: "" }); assert.deepEqual(h("#student?demo"), { role: "student", auto: "" }); assert.deepEqual(h("#driver?auto=uk06%20TA%201234"), { role: "driver", auto: "UK06 TA 1234" }); assert.equal(h("#home"), null);
 });

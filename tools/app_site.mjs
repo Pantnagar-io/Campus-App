@@ -9,7 +9,7 @@ import { readCampus } from "./tuktuk_site.mjs";
 export function buildApp(root, out) {
   const src = path.join(root, "campus/app");
   fs.mkdirSync(out, { recursive: true });
-  const files = [], page = fs.readFileSync(path.join(src, "index.html"), "utf8").replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g, (_, f) => "<style>\n" + fs.readFileSync(path.join(src, f), "utf8") + "</style>").replace(/<script src="([^"]+)"><\/script>/g, (_, s) => { const js = fs.readFileSync(path.join(src, s), "utf8").replaceAll("</script", "<\\/script"); files.push([path.basename(s), js]); return "<script>\n" + js + "\n</script>"; });
+  const files = [], page = fs.readFileSync(path.join(src, "index.html"), "utf8").replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g, (_, f) => "<style>\n" + fs.readFileSync(path.join(src, f), "utf8") + "</style>").replace(/<script src="([^"]+)"><\/script>/g, (_, s) => { if (s === "../tuktuk/rides.js" && !fs.existsSync(path.join(src, s))) return ""; const js = fs.readFileSync(path.join(src, s), "utf8").replaceAll("</script", "<\\/script"); files.push([path.basename(s), js]); return "<script>\n" + js + "\n</script>"; });
   // The crash alarm (campus/app/crash.js) says which file broke: here is the line on which each of them begins. The version is also the one in sw.js.
   const version = crypto.createHash("sha256").update(page).digest("hex").slice(0, 12), html = stamp(page, files, version);
   fs.writeFileSync(path.join(out, "index.html"), html);

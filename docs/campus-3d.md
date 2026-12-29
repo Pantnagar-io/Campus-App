@@ -24,7 +24,7 @@ To use it offline:
 
 The site updates by itself: the `pages` workflow republishes both files whenever they change on `main`.
 
-The live tuk-tuk map has its own page: [tuktuk.md](tuktuk.md).
+Tuk-tuk rides have their own page: [tuktuk.md](tuktuk.md).
 
 ## Pantnagar Sandbox: try changes before spending
 

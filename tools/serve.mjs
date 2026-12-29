@@ -20,7 +20,7 @@ const TYPES = {
 http
   .createServer((req, res) => {
     const urlPath = decodeURIComponent(new URL(req.url, "http://x").pathname);
-    const rel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
+    const rel = (urlPath + (urlPath.endsWith("/") ? "index.html" : "")).replace(/^\/+/, "");
     const file = path.normalize(path.join(ROOT, rel));
     if (!file.startsWith(ROOT)) {
       res.writeHead(403).end("forbidden");

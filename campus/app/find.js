@@ -9,7 +9,7 @@
     ["Give a course outline", "Photo, PDF or text. It helps your whole class", "#learn/give?k=outline", "learn", "syllabus outline upload share pdf photo padhai course contents"],
     ["Give an old question paper", "Mid term, end term or pre-final papers", "#learn/give?k=paper", "learn", "previous year paper pyq question paper old pre-final prefinal mid term end term quiz upload"],
     ["Food Technology: complete guides", "Reading, daily plan, cards and tests", "#learn/class?k=food", "learn", "food tech technology afst guide notes exam study"],
-    ["Tuk-tuk", "See who is coming", "../tuktuk/#student", "tuk", "auto rickshaw toto e-rickshaw ride टुक driver"],
+    ["Tuk-tuk", "Ask, and one comes to you", "../tuktuk/#student", "tuk", "auto rickshaw toto e-rickshaw ride टुक driver"],
     ["Drive a tuk-tuk", "ड्यूटी चालू करें, for drivers", "#driver", "tuk", "driver duty ड्राइवर auto"],
     ["Campus market", "Buy things, skills and services", "#market", "market", "buy purchase shop olx kharidna khareedna खरीदना kharid konali konu కొనాలి కొనడం bazaar बाज़ार second hand marketplace product"],
     ["Weather and sky", "Pantnagar now, and any time of day", "#sky", "old", "weather mausam मौसम vatavaranam వాతావరణం rain barish बारिश fog kohra कोहरा temperature sun moon sunrise sunset wind humidity"],

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <title>Pantnagar Tuk-tuk</title>
-  <meta name="description" content="See electric tuk-tuks around the Pantnagar campus, or tell drivers where you are waiting. No login.">
+  <meta name="description" content="Ask for a tuk-tuk on the Pantnagar campus. The nearest free driver comes to you. Cash to the driver.">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e9edf6">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1029">
   <script src="../app/phone-size.js"></script>
@@ -35,15 +35,18 @@
   <script>/* settings */</script>
   <script src="../../vendor/supabase-realtime.min.js"></script>
   <script src="radarGeo.js"></script>
-  <script src="radarSync.js"></script>
+  <script src="rides.js"></script>
   <script src="lightMap.js"></script>
   <script src="uiOverlay.js"></script>
+  <script src="rideStudent.js"></script>
+  <script src="rideDriver.js"></script>
   <script src="campus-core.js"></script>
   <script>
     (() => {
       const boot = document.getElementById("boot");
       if (!window.CAMPUS) { boot.querySelector("section").innerHTML = '<p>The internet is too weak to load the map.</p><p>इंटरनेट कमज़ोर है, नक्शा नहीं खुला।</p><a href="">Try again / फिर कोशिश करें</a>'; return; }
-      const TT = window.TukTuk, ui = TT.createUI({ map: TT.createLightMap(document.getElementById("map"), window.CAMPUS), configUrl: "config.json" });
+      const TT = window.TukTuk, ui = TT.createUI({ map: TT.createLightMap(document.getElementById("map"), window.CAMPUS) });
+      if (TT.fake) TT.fake.geo(ui.map.geo);   // only in the preview (rideFake.js)
       let last = "student";
       try { last = JSON.parse(localStorage.getItem("tuktuk-role")) || last; } catch { /* first visit */ }
       const go = () => { const h = TT.parseHash(location.hash) || { role: last === "driver" ? "driver" : "student" }; ui.open(h.role, h); };
