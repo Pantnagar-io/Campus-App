@@ -51,12 +51,14 @@
     }
     // Being outside has a sheet of its own; the rest is one line.
     const gps = (v) => { const other = (S.gps === "out") !== (v === "out"); S.gps = v; if (other) show(); else paint(); };
+    // Phones also say "off" for a moment when they change from one source to another: only believed when nothing comes for four seconds.
     async function bad(e) {
+      if (e.code === 2 && Date.now() - (S.heard || 0) < 10e3) { const was = S.heard; setTimeout(() => { if (!S.gone && watching && S.heard === was) gps("off"); }, 4000); return; }
       gps(e.code === 1 ? "no" : e.code === 2 ? "off" : S.gps === "out" || (S.fix && Date.now() - S.fix.t < 40e3) ? S.gps : "find");
       if (e.code === 1 && !asking && here()) { asking = true; const y = await u.gpsOff(); asking = false; if (watching) { watching.G.clearWatch(watching.id); watching = null; } if (y) work(); }
     }
     function fix(p) {
-      const { latitude: lat, longitude: lng, accuracy: acc, speed, heading } = p.coords, now = Date.now(), firstOne = !S.fix;
+      const { latitude: lat, longitude: lng, accuracy: acc, speed, heading } = p.coords, now = Date.now(), firstOne = !S.fix; S.heard = now;
       if (geo.outside(lat, lng, acc)) {   // nobody is sent to where the driver was before
         S.fix = trail = null; u.mark("car", null); if (here()) R.away().catch(() => {}); gps("out"); return;
       }

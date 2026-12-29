@@ -55,9 +55,9 @@
       if (!/^https:\/\/[^/]+$|^http:\/\/localhost(:\d+)?$/.test(url) || !key || secret(key)) throw fail("failed");
       return (cfg = { url, key });
     };
-    // { status, body }. Throws `offline` when no answer came, also after 10 seconds.
-    const post = async (path, body, token) => {
-      const c = await settings(), stop = new AbortController(), t = wait(() => stop.abort(), 10000);
+    // { status, body }. Throws `offline` when no answer came, also after `ms`.
+    const post = async (path, body, token, ms = 10000) => {
+      const c = await settings(), stop = new AbortController(), t = wait(() => stop.abort(), ms);
       try {
         const r = await web(c.url + path, { method: "POST", signal: stop.signal, headers: { apikey: c.key, Authorization: "Bearer " + (token || c.key), "Content-Type": "application/json" }, body: JSON.stringify(body) }), text = await r.text();
         let v = null; try { v = text ? JSON.parse(text) : null; } catch { /* not JSON: a page of a hotspot, or the service is down */ if (r.ok) throw fail("offline"); }
@@ -77,10 +77,10 @@
       write(v); return v;
     })().finally(() => { renewing = null; }));
     const session = async () => { const s = read(); if (!s) throw fail("login"); return s.until - now() > 60000 ? s : renew(s); };
-    const rpc = async (name, args = {}) => {
-      let s = await session(), r = await post("/rest/v1/rpc/ride_" + name, args, s.access);
+    const rpc = async (name, args = {}, ms) => {
+      let s = await session(), r = await post("/rest/v1/rpc/ride_" + name, args, s.access, ms);
       // The phone's clock may be wrong, so the server's word about the token counts.
-      if (r.status === 401) { const cur = read(); s = cur && cur.access !== s.access ? cur : await renew(s); r = await post("/rest/v1/rpc/ride_" + name, args, s.access); }
+      if (r.status === 401) { const cur = read(); s = cur && cur.access !== s.access ? cur : await renew(s); r = await post("/rest/v1/rpc/ride_" + name, args, s.access, ms); }
       if (r.status === 401) throw fail("login");
       if (r.status === 429 || r.status >= 500 && !(r.body && /^ride:/.test(r.body.message))) throw fail("offline");
       if (r.status >= 300) throw fail((/^ride:(\w+)$/.exec((r.body && r.body.message) || "") || [])[1] || "failed");
@@ -119,7 +119,7 @@
       const ask = () => {
         if (busy) return busy;
         unwait(timer);
-        busy = (async () => { try { return take(await rpc(...name())); } catch (e) {
+        busy = (async () => { try { const p = pace(state); return take(await rpc(...name(), p && p <= PACE.duty ? 6000 : 10000)); } catch (e) {
           bad = Math.min(bad + 1, 6); live = false; const cur = read();
           if (e.code === "login" || !cur || (uid && cur.uid !== uid)) { clear(); uid = ""; state = pick({}); bad = 6; }   // nobody is logged in: nothing of the last person stays on the screen
           tell(); throw e;
@@ -184,7 +184,7 @@
       // Never fails. The position goes out at once when it is time, otherwise with the next question.
       here: async (p) => {
         const lat = n(p && p.lat, -90, 90), lng = n(p && p.lng, -180, 180); if (lat === null || lng === null) return;
-        const first = !spot; spot = { t: now(), v: { lat, lng, heading: n(p.heading, -360, 720), speed: n(p.speed, 0, 60) } };
+        const first = !spot || (!spot.v.lat && !spot.v.lng); spot = { t: now(), v: { lat, lng, heading: n(p.heading, -360, 720), speed: n(p.speed, 0, 60) } };
         const s = driver.state; if (hidden() || !read() || (s && !s.duty) || (!first && Math.abs(now() - sent) < (s ? beat(s) : PACE.duty) * 1000)) return;
         try { if (!s) await driver.ask(); if (driver.state.duty) await driver.ask(); } catch { /* the loop tries again */ }
       },
