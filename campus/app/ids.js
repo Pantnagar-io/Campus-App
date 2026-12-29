@@ -63,7 +63,10 @@
   };
 
   // For the person who decides: what is unusual about a request. Older rows and older databases do not say what was read.
+  // Goes with a request whose number was typed because the card could not be read.
+  A.TYPED = "Typed by the student, not read";
   A.idOdd = (x) => {
+    if (x.card_says && x.card_says.course === A.TYPED) return ["The card could not be read. See the card yourself before you accept.", ...(x.twin ? ["Somebody else gave the same number"] : [])];
     const c = x.card_says && Object.keys(x.card_says).length ? x.card_says : null, l = []; if (x.twin) l.push("Somebody else gave the same number"); if (!c && !x.card && !x.card_read) l.push(x.card_says ? "No card was read" : "What was read is not known yet");
     if (c && !c.name) l.push("Name not found on the card"); if (c && c.course && !String(x.line).startsWith(c.course.split(",")[0])) l.push("The card says another course"); return l;
   };
@@ -108,10 +111,18 @@
       // The card: what was read, or one reason why the photo is not taken. A number is never typed.
       const box = $("[data-card]"), rest = () => { $("[data-rest]").hidden = !st.num; $("[data-batch]").hidden = !!(st.read && st.read.joined); }, says = (rows) => `<dl class="says">${rows.filter((r) => r[1]).map(([t, v]) => `<dt>${t}</dt><dd>${v}</dd>`).join("")}</dl>`;
       const refuse = (title, tips, button, go) => {
-        st.read = null; st.num = ""; rest(); box.innerHTML = `<div class="note" role="alert"><b>${title}</b>${tips ? '<ul class="fits tips"><li>Come close, so that the card fills the picture.</li><li>Lay it flat in good light, without a shine on the barcode.</li><li>Hold still until the picture is sharp.</li></ul>' : ""}</div><button type="button" class="btn main wide" data-again>${button}</button><p class="warn1">No barcode on your card, or it does not work? <a href="#teamchat">Write to the team</a>. Everything else in the app works without it.</p>`;
-        box.querySelector("[data-again]").onclick = go;
+        st.read = null; st.num = ""; rest(); box.innerHTML = `<div class="note" role="alert"><b>${title}</b>${tips ? '<ul class="fits tips"><li>Come close, so that the card fills the picture.</li><li>Lay it flat in good light, without a shine on the barcode.</li><li>Hold still until the picture is sharp.</li></ul>' : ""}</div><button type="button" class="btn main wide" data-again>${button}</button><button type="button" class="btn wide" data-hand>My card cannot be read</button>`;
+        box.querySelector("[data-again]").onclick = go; box.querySelector("[data-hand]").onclick = byHand;
+      };
+      // A card that no phone can read: the number is typed, and the request says so. The person who decides has to see the card with their own eyes.
+      const byHand = () => {
+        st.read = null; st.num = ""; st.typed = true; rest(); $("[data-rest] .btn.main").textContent = "Send for approval";
+        box.innerHTML = '<div class="note"><b>Type the number from your card.</b> Somebody from the team or your hostel then asks to see the card. Your group opens after that.</div><label>Number under the barcode, or your ID number<input data-num inputmode="numeric" maxlength="7" autocomplete="off" placeholder="4 to 7 digits"></label><button type="button" class="btn wide" data-again>Try the photo again</button>';
+        const i = box.querySelector("[data-num]"); i.oninput = () => { const v = i.value.replace(/\D/g, ""); st.num = /^\d{4,7}$/.test(v) ? v : ""; rest(); }; i.focus();
+        box.querySelector("[data-again]").onclick = () => { st.typed = false; $("[data-photo]").click(); };
       };
       const took = (r) => {
+        st.typed = false;
         st.read = r; st.num = r.num; const t = A.CARD.tells(r.num), set = (n, v) => { const i = v && f.querySelector(`[name=${n}][value="${v}"]`); if (i) i.checked = true; }, h = t.hostel && halls.find((x) => x.key === "hostel:" + t.hostel);
         if (!r.joined) set("joined", t.joined); set("sex", t.sex); if (h) st.hostel = h.id; $("[data-rest] .btn.main").textContent = "Send for approval";
         box.innerHTML = `<div class="idno"><p class="tag g">Read from your card</p><b>${esc(r.num)}</b>${says([["Name", r.name ? esc(p.name) : '<span class="tag s">not found</span>'], ["Course", esc([r.degree, r.branch].filter(Boolean).join(", "))], ["Year of admission", r.joined]])}</div>${r.name ? "" : '<p class="warn1">Is your name in the app the same as on the card? <a href="#me/edit">Change it</a>, or take the photo again. You can also send it like this.</p>'}`;
@@ -129,9 +140,9 @@
       };
       onForm((v, wrong) => {
         if (!st.num) return ""; const c = st.read, joined = (c && c.joined) || +v.joined; if (!joined) return "Choose your batch."; if (!v.sex) return "Choose woman or man."; if (!st.hostel) return "Choose your hostel.";
-        if (!c && (was.joined !== joined || was.sex !== v.sex)) return "Take a photo of your card, because your details changed.";
+        if (!c && !st.typed && (was.joined !== joined || was.sex !== v.sex)) return "Take a photo of your card, because your details changed.";
         // seen is always false: the phone never says yes. A database that does not know `card_says` yet gets the request without it.
-        const b = $("[data-rest] .btn.main"), ask = { num: st.num, joined, sex: v.sex, lateral_entry: !!v.lateral, hostel: st.hostel, seen: false }, card = c ? { name: c.name, course: [c.degree, c.branch].filter(Boolean).join(", "), year: c.joined } : {}; b.disabled = true; b.textContent = "Sending…";
+        const b = $("[data-rest] .btn.main"), ask = { num: st.num, joined, sex: v.sex, lateral_entry: !!v.lateral, hostel: st.hostel, seen: false }, card = c ? { name: c.name, course: [c.degree, c.branch].filter(Boolean).join(", "), year: c.joined } : st.typed ? { course: A.TYPED } : {}; b.disabled = true; b.textContent = "Sending…";
         C.idClaim({ ...ask, card_says: card }).catch((e) => { if (e.status === 404) return C.idClaim(ask); throw e; }).then((r) => { toast(r === "ok" ? "Your hostel group is open" : c ? "Your card was read. Waiting for approval." : "Sent. Waiting for approval."); location.hash = r === "ok" ? "#groups/" + st.hostel : "#groups"; }).catch((e) => { b.disabled = false; b.textContent = "Try again"; wrong(C.say(e)); });
         return "";
       });
