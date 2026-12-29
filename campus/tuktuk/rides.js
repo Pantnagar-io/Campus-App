@@ -43,6 +43,8 @@
     const write = (v) => { memory = v; try { store().setItem(KEY, JSON.stringify(v)); } catch { /* storage is blocked */ } };
 
     // --- The server ---
+    // Such a key can read and change everything, so it is never used from a page, whoever wrote it into the settings.
+    const secret = (key) => { if (/^sb_secret_/.test(key)) return true; try { return JSON.parse(atob(key.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role"; } catch { return false; } };
     let cfg = null;
     const settings = async () => {
       if (cfg) return cfg;
@@ -50,7 +52,7 @@
       let c = window.TUKTUK_CONFIG;
       if (!c || !(c.supabaseUrl || c.VITE_SUPABASE_URL)) { let r; try { r = await web("../tuktuk/config.json", { cache: "no-cache" }); } catch { throw fail("offline"); } if (!r.ok) throw fail("offline"); c = await r.json(); }
       const url = String(c.supabaseUrl || c.VITE_SUPABASE_URL || "").trim().replace(/\/+$/, ""), key = String(c.supabaseAnonKey || c.VITE_SUPABASE_ANON_KEY || "").trim();
-      if (!/^https:\/\/[^/]+$|^http:\/\/localhost(:\d+)?$/.test(url) || !key || (TT.isSecretKey && TT.isSecretKey(key))) throw fail("failed");
+      if (!/^https:\/\/[^/]+$|^http:\/\/localhost(:\d+)?$/.test(url) || !key || secret(key)) throw fail("failed");
       return (cfg = { url, key });
     };
     // { status, body }. Throws `offline` when no answer came, also after 10 seconds.
@@ -191,7 +193,7 @@
       arrived: async (id) => (await D("arrived", { ride: id })).ride,
       start: async (id, code) => (await D("start", { ride: id, code: latin(code) })).ride,
       end: (id) => both("end", { ride: id }),
-      today: () => V("today"),
+      today: async () => { const v = await V("today"); clock(v.now); return { rides: local(v.rides) }; },
 
       open: () => V("open"),          // the switch itself
       allowed: () => V("allowed"),    // may I book or drive now: it is on, or I am the owner or a tester

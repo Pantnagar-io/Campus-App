@@ -54,7 +54,7 @@ test("a whole ride, seen from both sides", () => campus(async ({ go, ask, state,
   s = await mine(); assert.equal(s.state, "done"); assert.equal(s.driver.lat, null, "no position after the end");
   await go("asha", "rate", { ride: r.id, stars: 5, words: "Kind" }); await go("dev", "rate", { ride: r.id, stars: 4, words: "" });
   assert.equal((await mine()).my_stars, 5); assert.equal((await state("dev")).ride.my_stars, 4);
-  assert.deepEqual(await go("dev", "today"), { rides: 1 }); assert.equal((await go("asha", "history")).list.length, 1); assert.equal((await go("dev", "history")).list.length, 0);
+  const day = (await go("dev", "today")).rides; assert.deepEqual([day.length, day[0].state, day[0].rider.name, day[0].code], [1, "done", "Asha", null]); assert.deepEqual((await go("claims", "today")).rides, []); assert.equal((await go("asha", "history")).list.length, 1); assert.equal((await go("dev", "history")).list.length, 0);
 }));
 
 test("no name, number or address of anybody goes to the other side", () => campus(async ({ go, until, state, mine }) => {
@@ -233,6 +233,19 @@ for (const s of ["searching", "accepted", "arrived", "riding"]) test(`the owner 
   await no(go("asha", "ask", { a: TAGORE, b: LIBRARY, heads: 1 }), "closed");
 }));
 
+test("a student who is blocked while searching: the search ends", () => campus(async ({ ask, sql, state, mine }) => {
+  await ask(); await sql(`update public.profiles set blocked = true where id = '${WHO.asha}'`); assert.equal((await state("dev")).offer, null); assert.deepEqual([(await mine()).state, (await mine()).cancelled_by], ["cancelled", "team"]);
+}));
+test("the part that sets the minute clock runs where pg_cron is there, and stops nothing where it fails", () => campus(async ({ db, sql, ask, later }) => {
+  // pg_cron cannot be loaded here: its one function and table stand in for it, and what it would run is run by hand.
+  const { readFile } = await import("node:fs/promises"), file = (await readFile(new URL("../../supabase/migrations/20261230_tuktuk_rides.sql", import.meta.url), "utf8").catch(() => readFile(new URL("../../supabase/migrations/20261232_tuktuk_rides.sql", import.meta.url), "utf8"))).replaceAll("\r\n", "\n");
+  const block = /do \$\$ begin\n {2}if exists \(select 1 from pg_catalog\.pg_available_extensions[\s\S]*?\nend \$\$;/.exec(file)[0].replace(/if exists \(select 1 from pg_catalog\.pg_available_extensions[^\n]*then/, "if true then");
+  await db.exec(block); assert.equal((await sql("select 1 from pg_namespace where nspname = 'cron'")).length, 0, "it could not be loaded, and the migration goes on");
+  await db.exec("create schema cron; create table cron.job (jobid bigint generated always as identity, jobname text unique, schedule text, command text); create table cron.job_run_details (jobid bigint, end_time timestamptz); create function cron.schedule(a text, b text, c text) returns bigint language sql as $f$ insert into cron.job (jobname, schedule, command) values (a, b, c) on conflict (jobname) do update set command = c returning jobid $f$; insert into cron.job_run_details values (1, now() - interval '2 days'), (1, now()), (99, now() - interval '2 days')");
+  await db.exec(block.replace(/execute 'create extension[^\n]*/, "")); const jobs = await sql("select jobname, schedule, command from cron.job order by jobid"); assert.deepEqual(jobs.map((j) => [j.jobname, j.schedule]), [["tuktuk-rides", "* * * * *"], ["tuktuk-rides-log", "17 3 * * *"]]);
+  await ask(); await later(121); for (const j of jobs) await db.exec(j.command); assert.equal((await sql("select 1 from private.ride_drivers where lat is not null")).length, 0); assert.equal((await sql("select 1 from cron.job_run_details")).length, 2, "only its own old lines");
+}));
+
 test("two people who blocked each other never meet", () => campus(async ({ as, ask, state }) => {
   await as("asha").call("dm_block", { other: WHO.dev, yes: true }); await ask(); assert.equal((await state("dev")).offer, null); assert.ok((await state("claims")).offer);
 }));
@@ -321,7 +334,7 @@ test("the app's own file (campus/tuktuk/rides.js) and this database fit together
   const s = await dev.duty(true, "p"); assert.equal(s.offer.people, 3); assert.equal((await dev.answer(s.offer.id, true)).ride.state, "accepted"); assert.equal((await dev.arrived(r.id)).state, "arrived");
   const { code } = await asha.mine(); assert.equal(last.code, code); const e = await dev.start(r.id, code === "0000" ? "1111" : "0000").catch((x) => x); assert.deepEqual([e.code, e.left], ["wrong_code", 4]);
   assert.equal((await dev.start(r.id, code)).state, "riding"); assert.equal((await asha.cancel(r.id, "x").catch((x) => x)).code, "riding"); assert.equal((await dev.end(r.id)).state, "done"); assert.equal(seen.ride.state, "done");
-  await asha.rate(r.id, 5, "good"); await asha.report(r.id, "other", ""); await dev.rate(r.id, 5); assert.equal((await asha.mine()).my_stars, 5); assert.deepEqual(plain(await dev.today()), { rides: 1 }); assert.equal((await asha.history())[0].id, r.id);
+  await asha.rate(r.id, 5, "good"); await asha.report(r.id, "other", ""); await dev.rate(r.id, 5); assert.equal((await asha.mine()).my_stars, 5); assert.equal((await dev.today()).rides[0].id, r.id); assert.equal((await asha.history())[0].id, r.id);
   const [x] = await owner.reports(); await owner.closeReport(x.id, "ok"); assert.equal((await owner.reports()).length, 0); assert.equal((await owner.drivers()).length, 3); assert.equal(await asha.open(), true); await owner.setTester(WHO.asha, true); assert.equal((await owner.testers())[0].id, WHO.asha); assert.equal(await owner.setOpen(false), false); assert.equal(await asha.allowed(), true); assert.equal((await dev.duty(true, "p").catch((y) => y)).say, "Booking is not open yet."); assert.equal((await asha.setOpen(true).catch((y) => y)).code, "not_allowed"); await owner.decide(WHO.dev, "stopped", "why"); assert.deepEqual(plain(await dev.me()), { state: "stopped", name: "Ramesh Example", tag: "UK06 TA 1", note: "why", rating: null });
   assert.equal((await asha.drivers().catch((y) => y)).code, "not_allowed"); assert.equal(await asha.adult(), true); assert.equal((await asha.apply({ name: "Asha", tag: "UK06" }).catch((y) => y)).code, "not_driver"); assert.equal((await dev.duty(true, "").catch((y) => y)).code, "blocked"); stop(); off();
 }));

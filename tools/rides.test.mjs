@@ -78,7 +78,7 @@ test("times are right on a phone whose clock is wrong", async () => {
 });
 test("the login is renewed in time, once, and kept where the app keeps it", async () => {
   const p = phone({ session: { until: T0 + 30e3 } }); p.answer = (name) => (name === "token" ? { status: 200, body: { access_token: "token-2", refresh_token: "refresh-2", expires_in: 3600, user: { id: "me" } } } : { status: 200, body: { ride: null } });
-  await Promise.all([p.rides.mine(), p.rides.history().catch(() => {}), p.rides.today()]); assert.equal(p.count("token"), 1); assert.deepEqual(JSON.parse(p.data.get(KEY)), { access: "token-2", refresh: "refresh-2", until: T0 + HOUR, uid: "me", email: "" });
+  await Promise.all([p.rides.mine(), p.rides.history().catch(() => {}), p.rides.me()]); assert.equal(p.count("token"), 1); assert.deepEqual(JSON.parse(p.data.get(KEY)), { access: "token-2", refresh: "refresh-2", until: T0 + HOUR, uid: "me", email: "" });
   assert.ok(p.calls.filter((c) => c.name !== "token").every((c) => c.token === "token-2"));
 });
 test("the server says the login is too old although the phone's clock says it is good", async () => {
@@ -127,6 +127,17 @@ test("here() works without a watching screen and never fails", async () => {
 test("cancel and end tell the side they belong to", async () => {
   const p = phone(); p.answer = (name) => ({ status: 200, body: name === "cancel" ? { ride: ride("cancelled") } : name === "end" ? { ...p.duty, duty: true, ride: ride("done") } : name === "mine" ? p.state : p.duty });
   assert.equal((await p.rides.cancel("r1", "x".repeat(99))).state, "cancelled"); assert.equal(p.calls[0].args.reason.length, 60); assert.equal((await p.rides.end("r1")).state, "done");
+});
+test("today gives a driver's rides, in the phone's own time", async () => {
+  const p = phone({ skew: HOUR }); p.answer = () => ({ status: 200, body: { now: at(), rides: [ride("done", { ended_at: at(-60e3) })] } }); const { rides } = await p.rides.today(); assert.equal(rides.length, 1); assert.equal(Date.parse(rides[0].ended_at), T0 + HOUR - 60e3);
+});
+test("a secret key in the settings is never used", async () => {
+  const jwt = (role) => `a.${Buffer.from(JSON.stringify({ role })).toString("base64url")}.c`;
+  for (const [key, ok] of [["sb_publishable_x", true], [jwt("anon"), true], ["sb_secret_x", false], [jwt("service_role"), false]]) {
+    const box = { console, URL, AbortController, atob, TUKTUK_CONFIG: { supabaseUrl: "https://x.supabase.co", supabaseAnonKey: key } }; box.window = box; vm.createContext(box); vm.runInContext(code, box); let n = 0;
+    const r = box.TukTuk.createRides({ on() {}, setTimeout: () => 0, clearTimeout() {}, store: { getItem: () => JSON.stringify({ access: "a", uid: "u", until: Date.now() + HOUR }) }, fetch: async () => { n++; return { status: 200, ok: true, text: async () => "true" }; } });
+    await r.allowed().catch((e) => assert.equal(e.code, "failed")); assert.equal(n, ok ? 1 : 0, key);
+  }
 });
 test("a screen that breaks does not stop the others", async () => {
   const p = phone(), log = console.error; console.error = () => {}; try { p.rides.watch(() => { throw new Error("broken screen"); }); p.rides.watch(p.hear); await p.settle(); assert.equal(p.says.length, 1); } finally { console.error = log; }

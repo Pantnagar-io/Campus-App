@@ -162,7 +162,7 @@ begin
   -- Two seconds more than the driver sees, for a slow connection.
   update private.ride_offers set state = 'late' where state = 'open' and until + interval '2 seconds' <= t;
   update private.rides set state = 'nobody', ended_at = t where state = 'searching' and asked_at + interval '3 minutes' <= t;
-  update private.rides set state = 'cancelled', cancelled_by = 'team', ended_at = t where state = 'searching' and not private.ride_admits(student);   -- booking was switched off
+  update private.rides set state = 'cancelled', cancelled_by = 'team', ended_at = t where state = 'searching' and (not private.ride_admits(student) or exists (select 1 from public.profiles p where p.id = student and p.blocked));   -- booking was switched off, or the student was blocked
   update private.rides set state = 'cancelled', cancelled_by = 'time', ended_at = t where state in ('accepted', 'arrived') and coalesce(arrived_at, accepted_at) <= t - interval '1 hour';
   update private.rides set state = 'done', ended_at = t where state = 'riding' and started_at <= t - interval '3 hours';
   update private.ride_offers f set state = 'gone' where f.state = 'open' and (not private.ride_admits(f.driver) or not exists (select 1 from private.rides x where x.id = f.ride and x.state = 'searching'));
@@ -217,7 +217,8 @@ end $$;
 create trigger ride_tidy after update of last_seen on public.profiles for each statement execute function private.ride_tidy();
 do $$ begin
   if exists (select 1 from pg_catalog.pg_available_extensions where name = 'pg_cron') then
-    execute 'create extension if not exists pg_cron';
+    execute 'create extension if not exists pg_cron with schema pg_catalog';   -- as in Supabase's guide
+    begin execute 'grant usage on schema cron to postgres'; execute 'grant all privileges on all tables in schema cron to postgres'; exception when others then null; end;   -- there already
     execute $c$ select cron.schedule('tuktuk-rides', '* * * * *', 'select private.ride_move()') $c$;
     execute $c$ select cron.schedule('tuktuk-rides-log', '17 3 * * *', $x$delete from cron.job_run_details where end_time < now() - interval '1 day' and jobid in (select jobid from cron.job where jobname like 'tuktuk-rides%')$x$) $c$;
   end if;
@@ -437,9 +438,10 @@ begin
   perform private.ride_move();
   return private.ride_answer_for(r, me);
 end $$;
+-- The driver's rides that ended today (India time), newest first, also the cancelled ones.
 create function public.ride_today() returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := private.ride_me(false);
-begin return jsonb_build_object('rides', (select count(*) from private.rides r where r.driver = me and r.state = 'done' and (r.ended_at at time zone 'Asia/Kolkata')::date = (now() at time zone 'Asia/Kolkata')::date)); end $$;
+begin return jsonb_build_object('now', clock_timestamp(), 'rides', (select coalesce(jsonb_agg(private.ride_json(r, me) order by r.ended_at desc), '[]') from private.rides r where r.driver = me and (r.ended_at at time zone 'Asia/Kolkata')::date = (now() at time zone 'Asia/Kolkata')::date)); end $$;
 
 -- For the owner.
 create function private.ride_owner() returns void language plpgsql stable security definer set search_path = '' as $$ begin if not private.is_owner() then perform private.ride_no('not_allowed'); end if; end $$;
