@@ -459,7 +459,7 @@ test("safety: a pause before private things, and no photo button outside the mar
   const r = A.risky; assert.equal(r("my OTP is 482913"), "secret"); assert.equal(r("password: hunter22"), "secret"); assert.equal(r("482913 is your otp"), "secret"); assert.equal(r("1234 5678 9012"), "id"); assert.equal(r("ABCDE1234F"), "id"); assert.equal(r("4111-1111-1111-1111"), "id");
   assert.equal(r("call 98765 43210", true), "phone"); assert.equal(r("call 98765 43210"), ""); assert.equal(r("+91 98765 43210"), ""); assert.equal(r("bring a pin and 2 chairs"), ""); assert.equal(r("meet at 5:30 near block 4", true), ""); assert.equal(r("exam is on 2026"), "");
   const read = (f) => fs.readFileSync(new URL("../campus/app/" + f, import.meta.url), "utf8"); assert.equal(/type="file"/.test(read("talk.js")), false); assert.equal((read("chat.js").match(/type="file"/g) || []).length, 1); // the wallpaper, which never leaves the phone
-  for (const [f, k] of [["cloudui.js", "sell"], ["quiz.js", "paper"], ["app.js", "paper"], ["people.js", "me"], ["ids.js", "card"]]) assert.ok(read(f).includes("A.WARN." + k), f);
+  for (const [f, k] of [["cloudui.js", "sell"], ["quiz.js", "paper"], ["app.js", "paper"], ["people.js", "me"]]) assert.ok(read(f).includes("A.WARN." + k), f);
 });
 test("shops: a menu as people write it, the list, what a shop is told", () => {
   const m = plain(A.readMenu("Snacks:\nSamosa 10\nTea - Rs. 10/-\nMaggi 30/50\n\nCopies:\nClassmate 200 pages 45\nA4 paper 70 gsm\n• Chart paper\nPen....₹5\nSamosa 10"));
@@ -469,10 +469,6 @@ test("shops: a menu as people write it, the list, what a shop is told", () => {
   const r = A.listSum(m, { Tea: 2, "Chart paper": 1 }); assert.equal(r.sum, 20); assert.equal(r.n, 3); assert.equal(r.open, true);
   const s = { name: "Test", place: "", kind: "food", note: "", menu: m }; assert.equal(A.findShops([s], "", "maggi half")[0].hits.length, 1); assert.equal(A.findShops([s], "print", "").length, 0); const o = A.orderText({ id: "4f7a1b2c-0000", name: "Test", ...r }, "Sam"); assert.match(o, /^Order PC-4F7A1 for Test\n2 x Tea = ₹20\n1 x Chart paper\nTotal: about ₹20 and more\nName: Sam/);
   const w = A.shopWords(s, { calls: 4, orders: 1, callers: 3, seen: 9, listed: 0, buys: 0, spent: 0 }, [], "a", "b"); assert.doesNotMatch(w, /₹|bought/); assert.match(w, /4 calls/);
-});
-test("a student card: what the phone reads against what was typed", () => {
-  const t = "G.B. Pant University of Agriculture\n& Technology, Pantnagar\nName: AMIT KUMAR VERNA\nID No. 5O123";
-  assert.equal(A.cardFits(t, "50123", "Amit Verma").ok, true); assert.equal(A.cardFits(t, "50124", "Amit Verma").num, false); assert.equal(A.cardFits(t, "50123", "Rahul Joshi").name, false); assert.equal(A.cardFits(t, "50123", "Sunil Kumar").name, false); assert.equal(A.cardFits("Name Amit 50123", "50123", "Amit").uni, false);
 });
 
 test("use of the app: shares, a usual day, and the words to copy", () => {
@@ -512,7 +508,7 @@ const pretend = async ({ files, broken = "", stuck = "" }) => {
   };
   const w = { location: { protocol: "https:", href: "https://example.org/app/" }, localStorage: { ...keep, removeItem: (k) => keep.m.delete(k) }, fetch, Blob, URL, URLSearchParams, crypto: globalThis.crypto, navigator: {}, console, setTimeout, clearTimeout };
   w.window = w; vm.createContext(w); for (const f of ["logic.js", "cloud.js"]) vm.runInContext(fs.readFileSync(path.join(root, "campus/app", f), "utf8"), w);
-  return { C: w.CampusApp.cloud, did, files };
+  return { C: w.CampusApp.cloud, did, files, box: w };
 };
 test("deleting an account takes every file with it first, also more than a thousand", async () => {
   const p = await pretend({ files: { cards: ["c.jpg"], offers: ["face-1.jpg"], study: ["s.pdf"], talk: Array.from({ length: 1203 }, (_, i) => i + ".jpg"), chat: ["old.jpg"] } });
@@ -530,14 +526,74 @@ test("every box of files in the database is emptied when an account is deleted",
   const said = /C\.BOXES = (\[[^\]]*\])/.exec(fs.readFileSync(path.join(root, "campus/app/cloud.js"), "utf8"))[1]; assert.deepEqual(JSON.parse(said).sort(), made.sort());
 });
 
-test("the barcode on a student card gives the number and the way up; a card needs number, name and one proof of the university", () => {
+// The same pretend phone, with a server that knows agreements. `said`: the version agreed to so far; `old`: a database without them.
+const asked = async ({ said = null, old = false, profile = {} } = {}) => {
+  const p = await pretend({ files: {} }), w = p.C, sent = []; p.box.CampusApp.TERMS = A.TERMS; p.box.CampusApp.weak = () => "";
+  p.box.fetch = async (url, o = {}) => {
+    const answer = (v, status = 200) => ({ ok: status < 400, status, json: async () => v, text: async () => JSON.stringify(v) }), body = typeof o.body === "string" ? JSON.parse(o.body) : {};
+    if (url.endsWith("config.json")) return answer({ supabaseUrl: "https://example.supabase.co", supabaseAnonKey: "k" });
+    if (/signup|token/.test(url)) return answer({ access_token: "t", refresh_token: "r", user: { id: "00000000-0000-4000-8000-000000000001", email: "" } });
+    if (/profiles/.test(url)) return answer([{ id: "x", ready: true, ...profile }]);
+    if (/rpc\/(my_)?agree/.test(url)) { if (old) return answer({ code: "PGRST202", message: "no such function" }, 404); if (/my_/.test(url)) return answer(said); sent.push(body); return answer(null); }
+    return answer(null);
+  };
+  return { C: w, sent };
+};
+test("the terms: no yes without a tick, and the version is the date on the pages", () => {
+  assert.ok(A.badAgree({})); assert.ok(A.badAgree({ terms: "" })); assert.equal(A.badAgree({ terms: "yes" }), "");
+  const day = (f) => { const [, d, m, y] = /Last changed (\d+) (\w+) (\d{4})/.exec(fs.readFileSync(path.join(root, "campus/legal", f), "utf8")); return `${y}-${String(1 + "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(m.slice(0, 3)) / 3).padStart(2, "0")}-${d.padStart(2, "0")}`; };
+  assert.equal(A.TERMS, [day("terms.html"), day("privacy.html")].sort()[1], "change A.TERMS together with the pages");
+});
+test("the terms: people are asked once for each version, and nobody is locked out by an older database", async () => {
+  for (const [o, must] of [[{ said: null }, true], [{ said: "2026-01-01" }, true], [{ said: A.TERMS }, false], [{ said: "2099-01-01" }, false], [{ old: true }, false]]) { const { C } = await asked(o); await C.enter("a@example.org", "x"); assert.equal(C.mustAgree, must, JSON.stringify(o)); }
+  const { C, sent } = await asked(); await C.enter("a@example.org", "x"); await C.agree(); assert.equal(C.mustAgree, false); assert.deepEqual(plain(sent), [{ version: A.TERMS, adult: false }], "nobody says an age for them");
+  const n = await asked(); n.C.forget(); n.C.sayYes(true); await n.C.join({ name: "Asha Rani", email: "a@example.org", password: "x", who: {} }); assert.equal(n.C.mustAgree, false); assert.deepEqual(plain(n.sent), [{ version: A.TERMS, adult: true }], "kept while registering");
+});
+
+test("the barcode on a student card gives the number and the way up", () => {
   const bars = [..."2112322313113121311141312212313121132331112"].map(Number), dark = []; bars.forEach((n, i) => { for (let k = 0; k < n * 3; k++) dark.push(i % 2 === 0); });
   const L = dark.length + 120, W = 300, draw = (dir) => { const [w, h] = dir % 2 ? [W, L] : [L, W], px = new Uint8Array(w * h).fill(200); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const along = dir === 0 ? x : dir === 2 ? L - 1 - x : dir === 3 ? y : L - 1 - y, across = dir % 2 ? x : y; if (across > 90 && across < 200 && dark[along - 60]) px[y * w + x] = 40; } return A.findBarcode(px, w, h); };
   for (const dir of [0, 1, 2, 3]) { const r = draw(dir); assert.equal(r && r.text, "41234", "direction " + dir); assert.equal(r.dir, dir); }
   let seed = 7; const noise = new Uint8Array(400 * 300).map(() => (seed = (seed * 1103515245 + 12345) % 2147483648) % 256); assert.equal(A.findBarcode(noise, 400, 300), null);
-  assert.equal(A.cardFits("Name Asha Rani", "41234", "Asha Rani", "41234").ok, true, "a dark corner keeps nobody out");
-  assert.equal(A.cardFits("Name Asha Rani 41234 Pantnagar University", "41234", "Asha Rani", "41235").ok, false, "the barcode has the last word on the number");
-  assert.equal(A.cardFits("Name Asha Rani 41234", "41234", "Asha Rani").ok, false, "number and name alone are not a card");
-  assert.equal(A.cardFits("Name Asha Rani 41234 Father's Name Blood Group Year of Admission", "41234", "Asha Rani").ok, true);
-  assert.equal(A.cardFits("Pantnagar University Ravi Kumar", "41234", "Asha Rani", "41234").ok, false);
+});
+// When the samples of the university's card come, A.CARD in ids.js and these tests change together. The cards here are made up.
+const CARD = "Example University of Agriculture & Technology, Pantnagar\nName: AMIT KUMAR VERNA\nFather's Name: MOHAN VERMA\nProgramme: B. Tech. (Civil Engg.)\nBlood Group: O+\nYear of Admission: 2025\nSignature";
+test("the card: the barcode holds 4 to 7 digits and nothing else, and the number tells nothing yet", () => {
+  for (const [t, n] of [["41234", "41234"], ["4123", "4123"], ["4123456", "4123456"], ["412", ""], ["41234567", ""], ["9781234567897", ""], ["AB41234", ""], ["41234 ", ""], ["", ""]]) assert.equal(A.CARD.fromBarcode(t), n, JSON.stringify(t));
+  assert.deepEqual(plain(A.CARD.tells("41234")), {});
+});
+test("the card: its layout is known by the printed words, also when some are covered or read with a wrong letter; other cards and pages are not", () => {
+  const ok = (t) => A.CARD.read([t]).ok; assert.equal(ok(CARD), true);
+  assert.equal(ok("G.B. Pant Universlty of Agriculture\nProgramme B.Tech\nFather's\nYear of Admisslon"), true);
+  for (const t of ["", "Pantnagar University of Agriculture and Technology Library Card Name AMIT VERMA Valid until 2027", "City Library Member AMIT VERMA Address Telephone Signature", "Driving Licence Father MOHAN Blood Group O+ Permanent Address Signature", "Notes on irrigation, a page about agriculture and technology at the university"]) assert.equal(ok(t), false, t);
+});
+test("the card: name, course and year are filled in only when they are sure", () => {
+  const r = (t, me) => plain(A.CARD.read([].concat(t), me)), me = { name: "Amit Verma", department: "Civil Engineering", joined: 2025 };
+  assert.deepEqual([r(CARD, me).name, r(CARD, me).degree, r(CARD, me).branch, r(CARD, me).joined], [true, "B.Tech", "Civil Engineering", 2025]);
+  assert.equal(r(CARD, { name: "Asha Verma" }).name, false, "the family name alone is not the person"); assert.equal(r(CARD, { name: "Verma Amit" }).name, true); assert.equal(r(CARD, {}).name, false);
+  assert.equal(r(CARD, { joined: 2023 }).joined, null, "read once, and not the year we expect"); assert.equal(r([CARD, CARD], { joined: 2023 }).joined, 2025); assert.equal(r([CARD, CARD.replace("2025", "2023")], {}).joined, null);
+  assert.equal(r(CARD.replace("2025", "2085"), me).joined, null); assert.equal(r(CARD.replace(/Programme.*/, "Programme"), me).degree, ""); assert.equal(r(CARD, { department: "Computer Engineering" }).branch, "");
+  for (const [t, d] of [["B.V.Sc. & A.H.", "B.V.Sc. & A.H."], ["M.V.Sc.", "M.V.Sc."], ["B.Sc.(Hons.) Agriculture", "B.Sc. Agriculture"], ["B.F.Sc.", "B.F.Sc."], ["M.Sc. Physics", "M.Sc."], ["Ph.D. Agronomy", "Ph.D."], ["MBA", "MBA"], ["Certificate", ""]]) assert.equal(r("Programme : " + t).degree, d, t);
+  for (const [, d] of A.CARD.courses) assert.ok(A.DEGREES.includes(d), d);
+});
+test("the card: a blank, a blurred and a sharp picture are told apart", () => {
+  const W = 900, H = 600, pic = (f) => { const p = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) p[y * W + x] = f(x, y); return p; }, card = (x, y) => (x > 100 && x < 800 && y > 80 && y < 520 ? (y % 40 < 14 && x % 11 < 5 && x < 600 ? 40 : 235) : 90), soft = (p, r) => { let q = p; for (const [dx, dy] of [[1, 0], [0, 1]]) { const o = new Uint8Array(q.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let t = 0; for (let k = -r; k <= r; k++) t += q[Math.max(0, Math.min(H - 1, y + k * dy)) * W + Math.max(0, Math.min(W - 1, x + k * dx))]; o[y * W + x] = t / (2 * r + 1); } q = o; } return q; };
+  assert.equal(A.photoFault(pic((x) => 150 + x / 30), W, H), "blank"); assert.equal(A.photoFault(pic(card), W, H), ""); assert.equal(A.photoFault(soft(pic(card), 9), W, H), "blur");
+  assert.deepEqual(Object.keys(plain(A.CARD_NO)).sort(), ["blank", "blur", "nobar", "number", "other", "unclear"]);
+});
+test("student IDs to decide: what is unusual comes first, then who waited longest", () => {
+  const at = (h) => `2026-12-28T${h}:00:00Z`, line = "B.Tech, Civil Engineering, 2nd year", says = { name: true, course: "B.Tech, Civil Engineering", year: 2025 };
+  const l = [{ num: "1", line, card_says: says, created_at: at("09") }, { num: "2", line, card_says: { ...says, name: false }, created_at: at("11") }, { num: "3", line, card_says: { ...says, name: false }, twin: true, created_at: at("12") }, { num: "4", line, card_says: says, created_at: at("08") }, { num: "5", line, card_says: { ...says, course: "M.Sc." }, created_at: at("10") }];
+  assert.deepEqual(plain(A.idOrder(l)).map((x) => x.num), ["3", "5", "2", "4", "1"]); assert.deepEqual(plain(A.idOdd(l[0])), []); assert.equal(A.idOdd({ line, card_says: {} }).length, 1); assert.deepEqual(plain(A.idOdd({ line, card_read: true })), [], "read by an older app");
+  for (const [, why] of A.ID_NO) assert.ok(why.length <= 120);
+});
+test("the student ID screen: no number is typed, and the phone never says yes", () => {
+  const t = fs.readFileSync(path.join(root, "campus/app/ids.js"), "utf8"); assert.doesNotMatch(t, /name="num"|idSave/); assert.match(t, /seen: false/); assert.doesNotMatch(t, /seen: true/);
+});
+
+test("an email address counts as proven only when Google has shown it, in the newest version of every database function", () => {
+  const dir = path.join(root, "supabase/migrations"), last = {};
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) for (const m of fs.readFileSync(path.join(dir, f), "utf8").matchAll(/create (?:or replace )?function ([\w.]+)\s*\([\s\S]*?as (\$\w*\$)([\s\S]*?)\2/gi)) last[m[1]] = m[3];
+  const trusting = Object.entries(last).filter(([, body]) => /email_confirmed_at/.test(body)); assert.ok(trusting.length >= 3);
+  for (const [name, body] of trusting) assert.match(body, /'google'/, name);
 });

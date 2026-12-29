@@ -3,7 +3,7 @@
 (() => {
   "use strict";
   const A = (window.CampusApp = window.CampusApp || {}), C = A.cloud;
-  A.WARN = { sell: "Show only the thing you sell. Do not share photos of people.", paper: "Documents only. Do not share photos of people.", card: "Only your own card. It is deleted after the check.", me: "Only your own photo. Never somebody else's.", open: "Do not share personal information. Be careful.", chat: "Never share an OTP, password, ID number or private photo. Never send money in advance." };
+  A.WARN = { sell: "Show only the thing you sell. Do not share photos of people.", paper: "Documents only. Do not share photos of people.", me: "Only your own photo. Never somebody else's.", open: "Do not share personal information. Be careful.", chat: "Never share an OTP, password, ID number or private photo. Never send money in advance." };
   // Something that should not go out by mistake. A phone number is normal between two people, not in front of a group.
   A.risky = (text, crowd) => { const s = String(text || "");
     if (/\b(otp|pin|cvv|password|passcode)\b\D{0,20}\d{3,8}\b/i.test(s) || /\b\d{4,8}\b.{0,14}\b(otp|pin|cvv)\b/i.test(s) || /\bpassword\s*(is|:|=)\s*\S{4,}/i.test(s)) return "secret";
