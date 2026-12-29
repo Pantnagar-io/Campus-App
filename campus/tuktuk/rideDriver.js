@@ -128,7 +128,7 @@
       S.busy = true; const id = S.ride.id;
       R.start(id, S.digits).then(() => { TT.sound.beep([660, 990]); }).catch((e) => {
         const b = u.$(".tt-dots"), t = u.$("[data-e]"); if (!b || !t) return; b.classList.add("no"); TT.sound.buzz([200, 100, 200]);
-        t.textContent = e.code === "wrong_code" ? `गलत कोड। फिर पूछें। / Wrong code. Ask again.${e.left ? ` (${e.left})` : ""}` : e.code === "locked" ? "पाँच बार गलत। एक मिनट रुकें। / Wrong five times. Wait one minute." : e.code === "offline" ? "इंटरनेट नहीं। फिर कोशिश करें। / No internet. Try again." : u.say(e) || "नहीं हुआ। / That did not work.";
+        t.textContent = e.code === "wrong_code" ? `गलत कोड। फिर पूछें। / Wrong code. Ask again.${e.left ? ` ${e.left} बार और / ${e.left} left` : ""}` : e.code === "locked" ? "पाँच बार गलत। एक मिनट रुकें। / Wrong five times. Wait one minute." : e.code === "offline" ? "इंटरनेट नहीं। फिर कोशिश करें। / No internet. Try again." : u.say(e) || "नहीं हुआ। / That did not work.";
         setTimeout(() => { S.digits = ""; const c = u.$(".tt-dots"); if (c) { c.classList.remove("no"); for (const d of c.children) d.textContent = ""; } }, 900);
       }).finally(() => { setTimeout(() => { S.busy = false; }, 900); });
     }

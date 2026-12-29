@@ -164,9 +164,9 @@
     const plain = (s) => s.toLowerCase().replace(/bhavan|hostel/g, "bhawan").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     function search(which, note = "") {
       const from = which === "from", all = geo.places.map((p) => { const o = geo.popular.find((q) => q.name === p.name); return { ...p, key: plain(p.name + " " + (o ? o.label : "")), label: o && o.label !== p.name ? o.label : "" }; });
-      let done = false;
+      let done = null;
       u.page(from ? "Where are you?" : "Where to?", `${note ? `<p class="tt-cash" role="alert" style="margin:0 0 10px">${esc(note)}</p>` : ""}<div class="tt-field">${I.find}<input type="search" placeholder="Bhawan, college or place" autocomplete="off" enterkeyhint="search" aria-label="Search places"${from ? "" : " autofocus"}></div><ul class="tt-rows">${from ? `<li><button data-gps>${I.aim}<span><b>My position now</b></span></button></li>` : ""}<li><button data-map>${I.map}<span><b>Choose on the map</b></span></button></li></ul><div class="list"><ul class="tt-rows" data-l></ul></div>`, (n) => {
-        const input = n.querySelector("input"), ul = n.querySelector("[data-l]"), take = (fn) => { done = true; n.close(); setTimeout(fn, 0); };
+        const input = n.querySelector("input"), ul = n.querySelector("[data-l]"), take = (fn) => { done = fn; n.close(); };
         const fill = () => {
           const q = plain(input.value), recent = from || q ? [] : (kept.get("places") || []).map((p) => ({ ...p, old: true })), pop = geo.popular.map((p) => all.find((o) => o.name === p.name));
           const l = q ? all.filter((p) => q.split(" ").every((w) => p.key.includes(w))).sort((a, b) => b.key.startsWith(q) - a.key.startsWith(q)) : [...recent, ...pop.filter((p) => !recent.some((o) => o.name === p.name)), ...all.filter((p) => !pop.includes(p) && !recent.some((o) => o.name === p.name))];
@@ -176,7 +176,7 @@
         input.oninput = fill; fill();
         n.querySelector("[data-map]").onclick = () => take(() => startMap(which));
         if (from) n.querySelector("[data-gps]").onclick = () => take(() => locate().then((p) => { if (!p) return; if (S.rough) startMap("from"); else review(); }).catch((e) => { if (e.say) u.toast(e.say); if (S.to) { S.step = "check"; show(); } }));
-      }).then(() => { if (!done && S.to && S.step !== "map") { S.step = "check"; show(); } });
+      }).then(() => { if (done) done(); else if (S.to && S.step !== "map") { S.step = "check"; show(); } });
     }
     const WORD = { done: "Done", nobody: "No driver", cancelled: "Cancelled", searching: "Now", accepted: "Now", arrived: "Now", riding: "Now" };
     const past = () => u.page("Your rides", '<div class="list"><p class="dim">One moment…</p></div><p class="dim">Rides are deleted after 90 days.</p>', async (n) => {
