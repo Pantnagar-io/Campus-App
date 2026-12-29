@@ -66,3 +66,27 @@ test("\"Who are you?\" shows those answers, for students and for tuk-tuk drivers
   const d = await open({ role: "driver", college: "Tuk-tuk driver", year: "Driver" }); assert.match(d.html, /value="Asha Rani"/); assert.doesNotMatch(d.html, /data-role=/, "a driver is not asked whether they study");
   assert.equal(d.send({ name: "Asha Rani" }), ""); await tick(); assert.deepEqual(d.p.net.sent.at(-1)[1], { name: "Asha Rani", role: "driver", college: "Tuk-tuk driver", year: "Driver", ready: true });
 });
+
+test("\"Let in\" and \"No\" can be pressed again when the first try failed", async () => {
+  for (const which of ["yes", "no"]) {
+    const p = phone({ files: ["hub.js"] }), { A, C } = p, S = {}, said = []; let gone = false;
+    A.face = () => ""; A.hubScreens({ S, app: {}, $: () => null, page() {}, esc: String, ul: String, icon: () => "", toast: (t) => said.push(t), onForm() {}, share() {} });
+    const yes = { disabled: false }, no = { disabled: false }, li = { querySelectorAll: () => [yes, no], querySelector: (s) => (/yes/.test(s) ? yes : no), remove() { gone = true; } }, box = { isConnected: true, innerHTML: "", querySelectorAll: () => [li], querySelector: () => (gone ? null : li) };
+    C.groupAsks = async () => [{ space: "s", person: "p", name: "Meena", line: "", group_name: "Class" }]; await A.groupAsks(box); const b = which === "yes" ? yes : no;
+    p.net.down = /group_let/; await b.onclick(); assert.match(said[0], /^No internet/); assert.equal(gone, false); assert.deepEqual([yes.disabled, no.disabled], [false, false], "both can be pressed");
+    p.net.down = null; const wait = b.onclick(); assert.deepEqual([yes.disabled, no.disabled], [true, true], "not twice while it is sent"); await wait; assert.equal(gone, true); assert.equal(p.net.sent.at(-1)[1].yes, which === "yes");
+  }
+});
+
+test("a fault at the server shows the saved app, and a good answer still wins", async () => {
+  const ask = async ({ net, saved, url = "https://x.org/app/" }) => {
+    const on = {}, kept = []; let out = null; const store = { put: async (u, r) => { kept.push(await r.text()); } };
+    vm.runInNewContext(text("sw.js"), { self: { addEventListener: (k, f) => { on[k] = f; }, registration: { scope: "https://x.org/app/" }, location: { pathname: "/app/sw.js" } }, URL, Request, Response, Promise, setTimeout: (f, ms) => { const t = setTimeout(f, ms); t.unref(); return t; }, fetch: async () => net(), caches: { open: async () => store, match: async () => (saved ? new Response(saved) : undefined) } });
+    on.fetch({ request: { method: "GET", url }, waitUntil() {}, respondWith: (r) => { out = r; } }); if (!out) return "left alone"; const r = await out; return [r.status, await r.text(), kept.length];
+  };
+  const bad = (n) => () => new Response("fault", { status: n }), none = () => { throw new TypeError("Failed to fetch"); };
+  for (const n of [500, 503, 404]) assert.deepEqual(await ask({ net: bad(n), saved: "saved app" }), [200, "saved app", 0], String(n));
+  assert.deepEqual(await ask({ net: () => new Response("new app"), saved: "saved app" }), [200, "new app", 1], "an update shows at once and is kept");
+  assert.deepEqual(await ask({ net: none, saved: "saved app" }), [200, "saved app", 0]); assert.deepEqual(await ask({ net: bad(503) }), [503, "fault", 0], "nothing saved: the fault is shown as it is"); await assert.rejects(ask({ net: none }));
+  assert.equal(await ask({ net: bad(503), saved: "x", url: "https://x.org/tuktuk/" }), "left alone", "never an old tuk-tuk map");
+});
