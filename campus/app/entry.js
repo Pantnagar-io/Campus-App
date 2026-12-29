@@ -8,7 +8,7 @@
   // --- Screens for guests ----------------------------------------------------------------------------------------
   // Names as in `S`. Each one works without a login and sends nothing about the guest to our server; what a guest marks or writes
   // there stays on the phone. A screen that is not in this list asks for an account, so a new screen is closed until it is added.
-  A.OPEN = ["guest", "help", "safety", "about", "exams", "fees", "papers", "study", "library", "hostels", "hostels/id", "colleges", "colleges/id", "sky", "sun", "old", "campus", "tag",
+  A.OPEN = ["guest", "help", "safety", "about", "exams", "fees", "papers", "study", "library", "hostels", "hostels/id", "colleges", "colleges/id", "sky", "sun", "old", "campus", "tag", "share",
     "learn", "learn/id", "learn/class", "learn/read", "learn/topic", "learn/cards", "learn/card", "learn/test", "learn/paper", "learn/more", "learn/studio", "learn/edit", "learn/add"];
   // `S` holds all screens: "#learn/give" is a screen of its own and must not pass as the course called "give".
   A.guestMay = (hash, S) => { const [a, b] = String(hash).replace(/^#/, "").split("?")[0].split("/"); return A.OPEN.includes(!b ? a : S[a + "/" + b] ? a + "/" + b : a + "/id"); };
@@ -57,8 +57,8 @@
         ${ul(row("#exams", "exam", "y", "Exam dates", "Find yours by course code") + row("#learn", "study", "g", "Study", "Outlines, guides, flashcards, tests"))}
         <h2>Help</h2>${ul(row("#help", "phone", "r", "Phone numbers", "Emergency, hospital, offices") + row("#safety", "flag", "r", "Safety", "Helplines, and what to do"))}
         <h2>University</h2>${ul(row("#fees", "fee", "o", "Fees and receipts", "Pay on the university site") + row("#papers", "dues", "c", "Certificates and forms", "Transcript, bonafide, leave") + row("#study", "exam", "p", "Registration and notices", "AMS, calendar, holidays") + row("#library", "study", "g", "Library", "Journals and theses") + row("#hostels", "house", "o", "Hostels", "Wardens and who to call") + row("#colleges", "board", "g", "Colleges", "Deans and departments"))}
-        <h2>Campus</h2>${ul(row("#sky", "drop", "b", "Weather", "Pantnagar now") + row("../tuktuk/#student", "tuk", "b", "Tuk-tuk", "Ask, and one comes to you") + row("#campus", "cube", "k", "Campus in 3D", "Fly over Pantnagar") + row("#old", "tree", "g", "Old Kumaon", "The designs in this app"))}
-        <div class="card guestcard"><b>With an account</b><p>Messages, groups, discussions, the market, shops, and papers from classmates. From 18.</p><a class="btn main" href="#join">Create account</a><a class="btn wide" href="#join?login">Log in</a></div><p class="dim">Made by students, not an official university service. <a href="#about">What is real</a></p>`, "#home");
+        <h2>Campus</h2>${ul(row("#sky", "drop", "b", "Weather", "Pantnagar now") + row("../tuktuk/#student", "tuk", "b", "Tuk-tuk", "Rides on the campus") + row("#campus", "cube", "k", "Campus in 3D", "Fly over Pantnagar") + row("#old", "tree", "g", "Old Kumaon", "The designs in this app"))}
+        <div class="card guestcard"><b>With an account</b><p>Messages, groups, discussions, the market, shops, and papers from classmates. From 18.</p><a class="btn main" href="#join">Create account</a><a class="btn wide" href="#join?login">Log in</a></div><a class="btn wide" href="#share">Share the app</a><p class="dim">Made by students, not an official university service. <a href="#about">What is real</a></p>`, "#home");
     };
 
     // What is kept, who sees it, how it goes, and the tick. In one language, or in both for people who are already in.

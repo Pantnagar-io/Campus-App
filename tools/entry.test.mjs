@@ -40,7 +40,7 @@ test("asking everybody once is switched off, and cannot be switched on without t
 
 test("guests: exactly these screens open without a login", () => {
   assert.ok(screens.size > 90, "the screens were found"); for (const k of A.OPEN) assert.ok(screens.has(k), k + " is a screen");
-  const open = ["#guest", "#help", "#safety", "#about", "#exams", "#fees", "#papers", "#study", "#library", "#hostels", "#hostels/tagore", "#colleges", "#colleges/cot?d=physics", "#sky", "#sun", "#old", "#campus", "#tag?i=T-1234",
+  const open = ["#guest", "#help", "#safety", "#about", "#exams", "#fees", "#papers", "#study", "#library", "#hostels", "#hostels/tagore", "#colleges", "#colleges/cot?d=physics", "#sky", "#sun", "#old", "#campus", "#tag?i=T-1234", "#share", "#share?l=en",
     "#learn", "#learn/TME322", "#learn/class?k=food&y=3", "#learn/read?c=AFTN311&t=0,1", "#learn/topic?c=X&t=0,0", "#learn/cards?c=X", "#learn/card?c=X", "#learn/test?c=X", "#learn/paper?c=X", "#learn/more?c=X", "#learn/studio", "#learn/edit?c=X", "#learn/add?c=X"];
   for (const h of open) assert.equal(may(h), true, h);
   assert.deepEqual([...screens].filter((k) => may("#" + k)).sort(), [...A.OPEN].sort(), "no other screen, and no screen that is added later by accident");
@@ -107,4 +107,12 @@ test("without a login nothing reaches the server but the question which ways to 
   // Under 18 there is no way in, also not with somebody's permission.
   for (const f of ["entry.js", "who.js", "cloudui.js"]) assert.doesNotMatch(text(f), /guardian|अभिभावक/);
   assert.equal([...text("cloudui.js").matchAll(/C\.signIn\(/g)].length, 1, "one way to Google, behind the question");
+});
+
+test("a Google login that lands at the first address is handed on to the app that began it", () => {
+  const w = { location: { protocol: "https:", href: "", search: "" }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, URL, URLSearchParams, crypto: globalThis.crypto };
+  w.window = w; vm.createContext(w); for (const f of ["logic.js", "who.js", "entry.js", "cloud.js"]) vm.runInContext(text(f), w);
+  const on = w.CampusApp.handOn, first = "https://teerthasrirathod.github.io/gbpuat-pantnagar-digital-twin/app/", next = "https://pantnagar-io.github.io/Campus-App/app/";
+  assert.equal(on(first + "?code=a%2Bb#x", ""), next + "?code=a%2Bb"); assert.equal(on(first + "?error=access_denied", ""), next + "?error=access_denied");
+  assert.equal(on(first + "?code=ab", "secret"), "", "it began here"); assert.equal(on(first, ""), ""); assert.equal(on(next + "?code=ab", ""), "", "never in a circle");
 });
