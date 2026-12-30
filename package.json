@@ -15,7 +15,7 @@
     "build": "npm run build -w @gbpuat/web",
     "typecheck": "npm run typecheck -w @gbpuat/web",
     "test": "npm run test -w @gbpuat/web",
-    "test:db": "node --test --test-isolation=none tools/db/*.test.mjs",
+    "test:db": "node --test --test-isolation=none --test-force-exit tools/db/*.test.mjs",
     "lint": "biome check apps scripts e2e",
     "format": "biome format --write apps scripts e2e",
     "export:hero": "node scripts/export-hero.mjs",
