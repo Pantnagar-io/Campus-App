@@ -127,12 +127,12 @@
         const x = e.target.files[0]; e.target.value = ""; if (!x) return; const i = new Image(); i.alt = "Your card"; i.src = URL.createObjectURL(x); i.onerror = () => toast("That picture could not be read.");
         i.onload = () => { if (here() !== at) return; $("[data-prev]").replaceChildren(i, Object.assign(document.createElement("em"), { textContent: "Take it again" })); $(".drop").classList.add("has"); $(".err").textContent = ""; readIt(x); };
       };
-      onForm((v) => {
+      onForm((v, wrong) => {
         if (!st.num) return ""; const c = st.read, joined = (c && c.joined) || +v.joined; if (!joined) return "Choose your batch."; if (!v.sex) return "Choose woman or man."; if (!st.hostel) return "Choose your hostel.";
         if (!c && (was.joined !== joined || was.sex !== v.sex)) return "Take a photo of your card, because your details changed.";
         // seen is always false: the phone never says yes. A database that does not know `card_says` yet gets the request without it.
         const b = $("[data-rest] .btn.main"), ask = { num: st.num, joined, sex: v.sex, lateral_entry: !!v.lateral, hostel: st.hostel, seen: false }, card = c ? { name: c.name, course: [c.degree, c.branch].filter(Boolean).join(", "), year: c.joined } : {}; b.disabled = true; b.textContent = "Sending…";
-        C.idClaim({ ...ask, card_says: card }).catch((e) => { if (e.status === 404) return C.idClaim(ask); throw e; }).then((r) => { toast(r === "ok" ? "Your hostel group is open" : c ? "Your card was read. Waiting for approval." : "Sent. Waiting for approval."); location.hash = r === "ok" ? "#groups/" + st.hostel : "#groups"; }).catch((e) => { b.disabled = false; b.textContent = "Try again"; $(".err").textContent = C.say(e); });
+        C.idClaim({ ...ask, card_says: card }).catch((e) => { if (e.status === 404) return C.idClaim(ask); throw e; }).then((r) => { toast(r === "ok" ? "Your hostel group is open" : c ? "Your card was read. Waiting for approval." : "Sent. Waiting for approval."); location.hash = r === "ok" ? "#groups/" + st.hostel : "#groups"; }).catch((e) => { b.disabled = false; b.textContent = "Try again"; wrong(C.say(e)); });
         return "";
       });
     };

@@ -47,10 +47,10 @@
         return q.k === "text" ? `<label>${esc(q.t)}<textarea name="q${i}" maxlength="600"></textarea></label>` : q.k === "stars" ? pick("radio", ["1", "2", "3", "4", "5"]) : pick(q.k === "many" ? "checkbox" : "radio", q.o || []);
       };
       page("Survey", `<h2 style="margin-top:8px">${esc(v.title)}</h2><form>${v.questions.map(field).join("")}<p class="err" role="alert"></p><button class="btn main">Send</button></form><p class="dim">The people who run the app see your answers with your name. You can skip a question.</p>`);
-      onForm(() => {
+      onForm((_, wrong) => {
         const f = new FormData($("form")), a = v.questions.map((q, i) => (q.k === "many" ? f.getAll("q" + i) : A.text(f.get("q" + i), 600)));
         if (a.every((x) => !x.length)) return "Answer at least one.";
-        const b = $("form .main"); b.disabled = true; C.answer(id, a).then(() => { toast("Thank you. That helps."); location.hash = "#home"; }).catch((e) => { b.disabled = false; $(".err").textContent = C.say(e); }); return "";
+        const b = $("form .main"); b.disabled = true; C.answer(id, a).then(() => { toast("Thank you. That helps."); location.hash = "#home"; }).catch((e) => { b.disabled = false; wrong(C.say(e)); }); return "";
       });
     };
 
@@ -74,7 +74,7 @@
         f.oninput = (e) => { const t = e.target; calm(); if (t.dataset.f) { d.qs[+t.dataset.i][t.dataset.f] = t.value; if (t.dataset.f === "k") draw(); } else if (t.name === "title") d.title = t.value; else { d.roles = new FormData(f).getAll("role"); d.college = f.elements.college.value; count(); } keep(d); };
         const add = $("[data-add]"); if (add) add.onclick = () => { d.qs.push({ t: "", k: "one", o: "" }); keep(d); const y = scrollY; draw(); scrollTo(0, y + 200); };
         for (const b of app.querySelectorAll("[data-rm]")) b.onclick = () => { d.qs.splice(+b.dataset.rm, 1); keep(d); draw(); };
-        onForm(() => { const c = A.cleanSurvey(d); if (c.error) return c.error; if (size === 0) return "Nobody is in that group yet."; if (!send.dataset.sure) { send.dataset.sure = 1; send.textContent = `Tap again: ${size == null ? "" : size + " "}${size === 1 ? "person gets" : "people get"} it`; $(".err").textContent = ""; return ""; } send.disabled = true; C.putSurvey(c.survey).then((r) => { try { localStorage.removeItem(KEEP); } catch { /* old draft stays */ } toast("Sent"); location.hash = "#surveys/" + r.id; }).catch((e) => { send.disabled = false; calm(); $(".err").textContent = C.say(e); }); return ""; });
+        onForm((_, wrong) => { const c = A.cleanSurvey(d); if (c.error) return c.error; if (size === 0) return "Nobody is in that group yet."; if (!send.dataset.sure) { send.dataset.sure = 1; send.textContent = `Tap again: ${size == null ? "" : size + " "}${size === 1 ? "person gets" : "people get"} it`; $(".err").textContent = ""; return ""; } send.disabled = true; C.putSurvey(c.survey).then((r) => { try { localStorage.removeItem(KEEP); } catch { /* old draft stays */ } toast("Sent"); location.hash = "#surveys/" + r.id; }).catch((e) => { send.disabled = false; calm(); wrong(C.say(e)); }); return ""; });
         count();
       };
       draw();

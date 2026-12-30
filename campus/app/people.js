@@ -60,13 +60,13 @@
       if (!live()) { location.replace("#home"); return; }
       const p = C.profile;
       page("My page", `<a class="mine" href="#me/icon">${face(p.name, "t", p.icon)}<span>${p.icon ? "Change my picture" : "Add my picture"}</span></a><form>${A.seenField(p.seen_as)}<label>My work and me <small>(can stay empty)</small><textarea name="about" maxlength="300" placeholder="What have you made or done? What are you working on?">${esc(p.about || "")}</textarea></label><label>Good at <small>(with commas between)</small><input name="skills" maxlength="200" autocomplete="off" placeholder="3D printing, guitar, Python" value="${esc(p.skills || "")}"></label><label>Link to my work <small>(GitHub, website)</small><input name="link" inputmode="url" maxlength="200" autocomplete="off" autocapitalize="off" placeholder="https://" value="${esc(p.link || "")}"></label><p class="err" role="alert"></p><button class="btn main">Save</button></form>`, "#me");
-      onForm((v) => {
+      onForm((v, wrong) => {
         if (!v.seen_as) return "Choose public or private.";
         let link = String(v.link).trim(); if (link && !/^https?:\/\//i.test(link)) link = "https://" + link; link = link.replace(/^http:/i, "https:");
         if (link && !/^https:\/\/[^\s<>"/]+\.[^\s<>"]+$/i.test(link)) return "That link does not look right.";
         if (A.hasPhone([v.about, v.skills].join(" | "))) return "Take the phone number out. Everyone who logs in can read this page.";
         const b = $("form .main"); b.disabled = true;
-        C.savePage({ seen_as: v.seen_as, about: A.text(v.about, 300), skills: A.text(v.skills, 200), link }).then(() => { toast("Saved"); location.hash = "#person/" + C.uid(); }).catch((e) => { b.disabled = false; $(".err").textContent = C.say(e); });
+        C.savePage({ seen_as: v.seen_as, about: A.text(v.about, 300), skills: A.text(v.skills, 200), link }).then(() => { toast("Saved"); location.hash = "#person/" + C.uid(); }).catch((e) => { b.disabled = false; wrong(C.say(e)); });
         return "";
       });
     };
@@ -77,7 +77,7 @@
       if (!live()) { location.replace("#home"); return; }
       const p = C.profile, again = () => { if (location.hash === "#me/icon") S["me/icon"](); };
       page("My picture", `<div class="person">${face(p.name, "t", p.icon)}<h2>${esc(p.name)}</h2></div><label class="btn main filebtn">Choose a photo<input type="file" accept="image/*" data-photo></label><p class="warn1">${A.WARN.me}</p><p class="dim">People who can see you in the app see it. The photo has a web address, and anyone with that address can open it.</p><h2>Or pick an icon</h2><div class="faces">${A.FACES.map((k) => `<button type="button" data-ic="${k}" aria-label="${k}" aria-pressed="${p.icon === k}">${icon(k)}</button>`).join("")}</div>${p.icon ? '<button class="btn" data-none>Use my first letter</button>' : ""}<p class="err" role="alert"></p>`, "#me");
-      const set = (v) => C.icon(v).then(() => { A.myFace(); toast("Saved"); again(); }).catch((e) => { $(".err").textContent = C.say(e); });
+      const err = $(".err"), set = (v) => C.icon(v).then(() => { A.myFace(); toast("Saved"); again(); }).catch((e) => { if (err.isConnected) err.textContent = C.say(e); else toast(C.say(e)); });
       for (const b of app.querySelectorAll("[data-ic]")) b.onclick = () => set(b.dataset.ic);
       if ($("[data-none]")) $("[data-none]").onclick = () => set("");
       $("[data-photo]").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; $(".filebtn").firstChild.textContent = "Saving…"; let b; try { b = await square(f); } catch { again(); toast("That picture could not be read."); return; } try { await C.face(b); A.myFace(); toast("Saved"); again(); } catch (x) { again(); toast(C.say(x)); } };
@@ -85,14 +85,14 @@
     S["me/seen"] = () => {
       if (!live()) { location.replace("#home"); return; }
       const first = !C.profile.seen_as; page("Can others find you?", `<form>${A.seenField(C.profile.seen_as)}<p class="err" role="alert"></p><button class="btn main">Save</button></form><p class="dim">You can change this at any time. Your number and email always stay private.</p>`);
-      onForm((v) => { if (!v.seen_as) return "Choose public or private."; const b = $("form .main"); b.disabled = true; C.savePage({ seen_as: v.seen_as }).then(() => { toast("Saved"); location.hash = first ? "#feedback?saved" : "#me"; }).catch((e) => { b.disabled = false; $(".err").textContent = C.say(e); }); return ""; });
+      onForm((v, wrong) => { if (!v.seen_as) return "Choose public or private."; const b = $("form .main"); b.disabled = true; C.savePage({ seen_as: v.seen_as }).then(() => { toast("Saved"); location.hash = first ? "#feedback?saved" : "#me"; }).catch((e) => { b.disabled = false; wrong(C.say(e)); }); return ""; });
     };
     // Everybody who chose to be public.
     S.people = (_, qs) => {
       if (!live()) { location.replace("#home"); return; }
       const at = here(), p = C.profile; let run = 0, wait = 0;
       const to = qs && C.isId(qs.get("to")) ? qs.get("to") : ""; page(to ? "Add people" : "People", `${to ? "" : A.hub("people")}<input type="search" data-q aria-label="Search people" placeholder="Name, branch, skill or work" autocomplete="off">${p.seen_as === "public" ? "" : '<a class="next join" href="#me/seen"><span class="num">?</span><span><b>Others cannot find you here</b><small>Choose public if you want them to.</small></span></a>'}<div data-box><p class="dim">Loading…</p></div><p class="dim">Only people who chose public are here.</p>`, to ? "#groups/" + to : "#home");
-      const draw = async () => { const n = ++run, q = $("[data-q]").value.trim(); try { const l = await C.findPeople(q); if (n !== run || here() !== at) return; $("[data-box]").innerHTML = l.length ? ul(l.filter((x) => x.id !== C.uid()).map((x) => `<li><a class="hit" href="#person/${x.id}">${face(x.name, "t", x.icon)}<span class="mid"><b>${esc(x.name)}${x.ok ? ' <span class="tag g">✓</span>' : ""}</b><small class="one">${esc(x.line)}</small>${x.skills ? `<small class="one sub">${esc(x.skills)}</small>` : ""}</span></a>${to ? `<button class="btn sm" data-inv="${x.id}">Invite</button>` : `<a class="btn sm" href="#chats/p.${x.id}">Message</a>`}</li>`).join("")).replace('class="rows"', 'class="rows joins"') : `<p>${q ? "Nobody public matches that." : "Nobody is public yet."}</p>`; for (const b of app.querySelectorAll("[data-inv]")) b.onclick = async () => { b.disabled = true; try { await C.dmSend(b.dataset.inv, `Join my group on this app: ${C.here()}#groups/${to}`); b.textContent = "Invited"; } catch (e) { b.disabled = false; toast(C.say(e)); } }; } catch (e) { if (n === run && here() === at) failed($("[data-box]"), e, draw); } };
+      const draw = async () => { if (here() !== at) return; const n = ++run, q = $("[data-q]").value.trim(); try { const l = await C.findPeople(q); if (n !== run || here() !== at) return; $("[data-box]").innerHTML = l.length ? ul(l.filter((x) => x.id !== C.uid()).map((x) => `<li><a class="hit" href="#person/${x.id}">${face(x.name, "t", x.icon)}<span class="mid"><b>${esc(x.name)}${x.ok ? ' <span class="tag g">✓</span>' : ""}</b><small class="one">${esc(x.line)}</small>${x.skills ? `<small class="one sub">${esc(x.skills)}</small>` : ""}</span></a>${to ? `<button class="btn sm" data-inv="${x.id}">Invite</button>` : `<a class="btn sm" href="#chats/p.${x.id}">Message</a>`}</li>`).join("")).replace('class="rows"', 'class="rows joins"') : `<p>${q ? "Nobody public matches that." : "Nobody is public yet."}</p>`; for (const b of app.querySelectorAll("[data-inv]")) b.onclick = async () => { b.disabled = true; try { await C.dmSend(b.dataset.inv, `Join my group on this app: ${C.here()}#groups/${to}`); b.textContent = "Invited"; } catch (e) { b.disabled = false; toast(C.say(e)); } }; } catch (e) { if (n === run && here() === at) failed($("[data-box]"), e, draw); } };
       $("[data-q]").oninput = () => { clearTimeout(wait); wait = setTimeout(draw, 300); }; draw();
     };
 
@@ -131,7 +131,7 @@
       if (!live()) { location.replace("#home"); return; }
       const after = q && q.has("saved");
       page(after ? "You are set" : "Feedback", `<p>${after ? "Your groups are ready. One last thing: we" : "We"} change this app every few days, and what you write here decides what comes next.</p><form><fieldset class="opts moods"><legend>How is the app so far?</legend>${MOODS.map(([n, t]) => `<label><input type="radio" name="mood" value="${n}"><span>${t}</span></label>`).join("")}</fieldset><label>What should we fix or add? <small>(can stay empty)</small><textarea name="body" maxlength="600"></textarea></label><p class="err" role="alert"></p><button class="btn main">Send</button></form><p class="dim">Only the people who run the app read this, with your name.</p>${after ? "" : '<a class="btn wide" href="#teamchat">Or message the team, and get an answer</a>'}${after ? '<a class="btn" href="#groups">Skip, show my groups</a>' : ""}`);
-      onForm((v) => { if (!v.mood) return "Choose one of the five."; const b = $("form .main"); b.disabled = true; C.feedback(+v.mood, v.body).then(() => { toast("Thank you. We read every one."); location.hash = after ? "#groups" : "#home"; }).catch((e) => { b.disabled = false; $(".err").textContent = C.say(e); }); return ""; });
+      onForm((v, wrong) => { if (!v.mood) return "Choose one of the five."; const b = $("form .main"); b.disabled = true; C.feedback(+v.mood, v.body).then(() => { toast("Thank you. We read every one."); location.hash = after ? "#groups" : "#home"; }).catch((e) => { b.disabled = false; wrong(C.say(e)); }); return ""; });
     };
     A.countLine = async (el) => { if (!el || !live()) return; try { const n = await C.count(); if (el.isConnected && n > 0) el.innerHTML = `<p class="here"><i></i><b>${Number(n).toLocaleString("en-IN")}</b> people have joined</p>`; } catch { /* shown next time */ } };
 

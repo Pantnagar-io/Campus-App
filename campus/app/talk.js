@@ -178,7 +178,7 @@
       if (!boss()) { location.replace("#talk"); return; }
       const at = here(); page("Words that hold a post", '<p>A discussion, reply, offer or group message with one of these waits until you have looked at it. Spellings like "t a n s e n" are caught too.</p><form><label>Add a word<input name="word" maxlength="40" autocomplete="off" autocapitalize="off" required></label><p class="err" role="alert"></p><button class="btn main">Add</button></form><h2>On the list</h2><p class="dim">Tap one to take it off.</p><div data-box><p class="dim">Loading…</p></div>', "#talk/waiting");
       const draw = async () => { try { const l = await C.words(); if (here() !== at) return; const box = $("[data-box]"); box.innerHTML = `<div class="chips">${l.map((w) => `<button type="button" data-w="${esc(w)}">${esc(w)}</button>`).join("")}</div>`; for (const b of box.querySelectorAll("[data-w]")) sure(b, "Take off?", async () => { await C.word(b.dataset.w, false); draw(); }); } catch (e) { if (here() === at) failed($("[data-box]"), e, draw); } };
-      onForm((v) => { const w = A.text(v.word, 40).toLowerCase(); if (!/^[\p{L}\p{M}\p{N}]{2,40}$/u.test(w)) return "Write one word, without spaces."; C.word(w, true).then(() => { $("form").reset(); toast("Added"); draw(); }).catch((e) => { $(".err").textContent = say(e); }); return ""; }); draw();
+      onForm((v, wrong) => { const f = $("form"), w = A.text(v.word, 40).toLowerCase(); if (!/^[\p{L}\p{M}\p{N}]{2,40}$/u.test(w)) return "Write one word, without spaces."; C.word(w, true).then(() => { f.reset(); toast("Added"); draw(); }).catch((e) => { wrong(say(e)); }); return ""; }); draw();
     };
     S["talk/id"] = async (id) => {
       if (!live() || !C.isId(id)) { location.replace("#talk"); return; }
@@ -188,7 +188,7 @@
         const box = $("[data-box]"), t = l.find((x) => x.id === id); if (!t) { box.innerHTML = '<p>This post is gone.</p><a class="btn main" href="#talk">Pantnagar talk</a>'; return; }
         box.innerHTML = `${post(t)}${t.ok && !t.hidden ? `<form class="say"><textarea name="text" rows="1" maxlength="500" required aria-label="Your reply" title="${A.WARN.open}" placeholder="Reply to ${esc(t.name.split(/\s+/)[0])}"></textarea><button class="btn main" aria-label="Send">Send</button></form><p class="err" role="alert"></p>` : ""}<div class="tw-replies">${l.filter((x) => x.parent === id).map((x) => post(x)).join("")}</div>`;
         bind(box, l, (gone) => (gone && !document.querySelector(".tw") ? (location.hash = "#talk") : C.talk("all", null, id).then((n) => (n.some((x) => x.id === id) ? draw() : (location.hash = "#talk"))).catch(() => (location.hash = "#talk"))));
-        const f = box.querySelector("form"); if (f) onForm((v) => { const w = A.text(v.text, 500); if (!w) return ""; if (A.hasPhone(w)) return "Take the phone number out. Everyone who logs in can read this."; const b = f.querySelector("button"); b.disabled = true; C.talkSay({ words: w, url: "", place: "", year: null }, [], id).then(draw).catch((e) => { b.disabled = false; $(".err").textContent = say(e); }); return ""; });
+        const f = box.querySelector("form"); if (f) onForm((v, wrong) => { const w = A.text(v.text, 500); if (!w) return ""; if (A.hasPhone(w)) return "Take the phone number out. Everyone who logs in can read this."; const b = f.querySelector("button"); b.disabled = true; C.talkSay({ words: w, url: "", place: "", year: null }, [], id).then(draw).catch((e) => { b.disabled = false; wrong(say(e)); }); return ""; });
       };
       await draw();
     };
