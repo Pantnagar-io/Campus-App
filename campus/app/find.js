@@ -7,6 +7,7 @@
     ["Exam dates", "Find yours by course code", "#exams", "exams", "exam date sheet schedule time table datesheet pariksha परीक्षा final"],
     ["Study for exams", "Outlines, mind maps, flashcards", "#learn", "learn", "syllabus outline notes cards padhai पढ़ाई revise topics"],
     ["Give a course outline", "Photo, PDF or text. It helps your whole class", "#learn/give?k=outline", "learn", "syllabus outline upload share pdf photo padhai course contents"],
+    ["Check a study guide", "Approve a guide written with AI, or correct it", "#learn/check", "learn", "proofread check approve guide teacher professor correct mistake ai"],
     ["Give an old question paper", "Mid term, end term or pre-final papers", "#learn/give?k=paper", "learn", "previous year paper pyq question paper old pre-final prefinal mid term end term quiz upload"],
     ["Food Technology: complete guides", "Reading, daily plan, cards and tests", "#learn/class?k=food", "learn", "food tech technology afst guide notes exam study"],
     ["Tuk-tuk", "Rides on the campus", "../tuktuk/#student", "tuk", "auto rickshaw toto e-rickshaw ride टुक driver"],

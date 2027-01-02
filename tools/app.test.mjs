@@ -375,6 +375,22 @@ test("sun and moon stand where they really are over Pantnagar", () => {
   const full = A.moonAt(at("2026-12-24T07:00:00")), dark = A.moonAt(at("2026-08-12T23:00:00")); assert.ok(full.lit > 0.98, full.lit); assert.ok(dark.lit < 0.02, dark.lit);
   const m = A.shadow(90, 10), n = A.shadow(180, 45); assert.ok(m[0] < -5 && Math.abs(m[1]) < 0.01, "morning shadows fall west"); assert.ok(Math.abs(n[1] + 1) < 0.01, "at noon they fall north");
 });
+test("home: teachers, alumni and staff see their own first things, students the usual ones", () => {
+  const app = fs.readFileSync(path.join(root, "campus/app/app.js"), "utf8"), dir = path.join(root, "campus/app"), all = fs.readdirSync(dir).filter((n) => n.endsWith(".js")).map((n) => fs.readFileSync(path.join(dir, n), "utf8")).join("\n");
+  const screen = (h) => new RegExp(`\\bS\\.${h}\\b|S\\["${h}"\\]`).test(all), named = app.match(/const SEC = \{(.+?)\};/)[1];
+  assert.deepEqual(Object.keys(A.HOMES).sort(), ["alumni", "retired", "staff", "teacher"]); for (const r of Object.keys(A.HOMES)) assert.ok(A.ROLES[r], r);
+  for (const [role, h] of Object.entries(A.HOMES)) {
+    assert.equal(h.apps.length, 8, role); assert.equal(new Set(h.apps.map((x) => x[0])).size, 8, role); assert.ok(h.rows.length >= 2 && h.rows.length <= 3, role);
+    for (const [k, , , , as] of [...h.rows, ...h.apps]) { assert.ok(screen(k), `${role}: no screen #${k}`); assert.ok(new RegExp(`\\b${as || k.split("/")[0]}: \\[`).test(named), `${role}: no icon for ${k}`); }
+  }
+  assert.equal(A.homeRows({ role: "student" }).length, 0); assert.equal(A.homeRows(null).length, 0); assert.equal(A.homeRows({ role: "" }).length, 0);
+  const first = (confirmed) => A.homeRows({ role: "teacher", confirmed }).map((r) => r[0]); assert.ok(first(true).includes("waiting")); assert.ok(!first(false).includes("waiting"));
+});
+test("the teachers' and staff group opens when enough people are in it, and the app says so until then", () => {
+  for (const kind of ["teachers", "retired", "staff"]) { assert.ok(!A.keepGroup({ kind })); assert.ok(!A.keepGroup({ kind, people: A.ROOM_FROM - 1 })); assert.ok(A.keepGroup({ kind, people: A.ROOM_FROM })); assert.ok(A.keepGroup({ space_kind: kind, kind: "g", people: 40 })); }
+  assert.ok(!A.keepGroup({ kind: "department", people: 500 })); assert.ok(!A.keepGroup({ kind: "college", people: 500 })); assert.ok(A.keepGroup({ kind: "class", people: 1 })); assert.ok(A.keepGroup({ kind: "batch" }));
+  assert.match(A.roomLine("teacher", true), /^The teachers' group opens when 10 teachers are confirmed\.$/); assert.match(A.roomLine("teacher", false), /confirms you first/); assert.match(A.roomLine("staff", true), /^The staff group opens when 10 people/); assert.equal(A.roomLine("student", true), "");
+});
 test("the weather page shows the time in India, whatever the other files add", () => {
   const at = (s) => A.clock(Date.parse(s + "+05:30")), sun = A.sunTimes(Date.parse("2026-12-30T12:00+05:30"));
   assert.equal(at("2026-12-30T07:06"), "7:06 am"); assert.equal(at("2026-12-30T00:05"), "12:05 am"); assert.equal(at("2026-12-30T17:24"), "5:24 pm");
@@ -590,6 +606,7 @@ test("student IDs to decide: what is unusual comes first, then who waited longes
   const at = (h) => `2026-12-28T${h}:00:00Z`, line = "B.Tech, Civil Engineering, 2nd year", says = { name: true, course: "B.Tech, Civil Engineering", year: 2025 };
   const l = [{ num: "1", line, card_says: says, created_at: at("09") }, { num: "2", line, card_says: { ...says, name: false }, created_at: at("11") }, { num: "3", line, card_says: { ...says, name: false }, twin: true, created_at: at("12") }, { num: "4", line, card_says: says, created_at: at("08") }, { num: "5", line, card_says: { ...says, course: "M.Sc." }, created_at: at("10") }];
   assert.deepEqual(plain(A.idOrder(l)).map((x) => x.num), ["3", "5", "2", "4", "1"]); assert.deepEqual(plain(A.idOdd(l[0])), []); assert.equal(A.idOdd({ line, card_says: {} }).length, 1); assert.deepEqual(plain(A.idOdd({ line, card_read: true })), [], "read by an older app");
+  const typed = { line, card_says: { name: false, course: A.TYPED } }; assert.match(A.idOdd(typed)[0], /See the card yourself/); assert.equal(A.idOdd({ ...typed, twin: true }).length, 2);
   for (const [, why] of A.ID_NO) assert.ok(why.length <= 120);
 });
 test("the student ID screen: no number is typed, and the phone never says yes", () => {
@@ -603,9 +620,8 @@ test("an email address counts as proven only when Google has shown it, in the ne
   for (const [name, body] of trusting) assert.match(body, /'google'/, name);
 });
 
-test("share: ready messages and posters are in the app, and nothing speaks of tuk-tuk booking before it is live", () => {
+test("share: ready messages and posters are in the app, and tuk-tuk texts only when booking is open", () => {
   const w = { URL }; w.window = w; vm.createContext(w); vm.runInContext(fs.readFileSync(path.join(root, "campus/app/spread.js"), "utf8"), w); const P = w.CampusApp;
-  assert.equal(P.RIDES_LIVE, false);
   for (const lang of ["hi", "en"]) for (const m of P.messages(lang)) { const [link] = m.text.split("\n").slice(-1); assert.ok(link.startsWith(P.SHARE_URL), m.key + " ends with the app's address"); assert.doesNotMatch(m.text, /tuk-tuk maango|start code|ड्यूटी/i, m.key); }
   assert.deepEqual([P.messages("hi").length, P.posters().length, P.messages("hi", true).length, P.posters(true).length], [P.MESSAGES.length, 2, P.MESSAGES.length + 2, 3]);
   assert.match(P.messages("hi")[2].text, /#join\/student$/); assert.match(P.messages("en", true)[1].text, /[ऀ-ॿ]/, "drivers get the Hindi text in both languages");

@@ -117,17 +117,20 @@
     const alt = A.sun(+now).alt, me = A.cloud.profile || getMe(), name = me && me.name ? me.name.trim().split(/\s+/)[0].slice(0, 16) : "", still = S.home.seen; S.home.seen = true;
     const who = name || "Pantnagar", mood = A.mood(alt);
     const driver = me && me.year === "Driver", inn = A.cloud.session && !driver, tile = (k, t, href) => appIcon(k, t, href);
+    // Teachers, alumni and staff: what they come for, in place of a student's first things (A.HOMES in logic.js).
+    const own = (inn && me && A.HOMES[me.role]) || null, mine = own ? `<h2>For you</h2>${rows(A.homeRows(me).map(([h, t, s, , as]) => { const [c, i] = sec(as || h.split("/")[0]); return `<li><a class="hit" href="#${h}"><span class="found t-${c}">${icon(i)}</span><span><b>${t}</b><small>${s}</small></span></a></li>`; }))}` : "";
     app.innerHTML = `<header class="hm"><a class="hme" href="#me" aria-label="My account">${A.face(name || "P", "t", me && me.icon)}${inn && me && !me.icon ? `<i>${A.UI.plus}</i>` : ""}</a><h1 tabindex="-1"><span>${A.hello(now.getHours())}</span><b>${esc(who)}</b></h1><nav>${inn ? `<a class="ib" href="#chats" aria-label="Messages">${A.UI.chat}<span class="count" data-unread2 hidden></span></a>` : ""}<a class="ib" href="#news" aria-label="Notices">${glyph("bell")}</a></nav></header>
       <a class="ask-any" href="#find">${glyph("seek")}<span>Search everything</span></a>
       <section class="sky sunny ${mood}" style="--sky:${A.skyColours(alt).join()}">${A.sunrise(alt, still)}<i class="orb" aria-hidden="true" hidden></i><i class="wxfog"></i><i class="rain" hidden></i><a class="skytap" href="#sky" tabindex="-1" aria-hidden="true"></a><a class="wxl" href="#sky"><b data-wx>Weather</b><span>${now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</span></a><p class="by">Poster by Teertha Sri Rathod. <a href="#next">Make yours</a></p></section>
       ${driver ? '<a class="btn main wide" href="#driver">ड्यूटी चालू करें / Go on duty</a>' : ""}
       ${next ? `<a class="next" href="#learn/${encodeURIComponent(next[0])}"><span class="num">${n || "!"}</span><span><b>${n ? (n === 1 ? "day to your exam" : "days to your exam") : "Exam today"}</b><small>${esc(next[1])}</small></span></a>` : ""}
+      ${mine}
       <nav class="pair" aria-label="Market and tuk-tuk"><a class="t-m" href="#market"><i>${icon("market")}</i><b>Market</b><small>Shops and prices</small></a>${web ? `<a class="t-b" href="${TUK}"><i>${icon("tuk")}</i><b>Tuk-tuk</b><small>Rides on the campus</small></a>` : ""}</nav>
       <div data-survey></div><div data-push></div><div data-asks></div>
       <div data-fresh></div><div data-wants></div>
       <div data-talk></div><div data-people></div><div data-put></div>
-      <nav class="apps" aria-label="Sections">${EX ? tile("exams", "Exams") : ""}${tile("learn", "Study")}${tile("fees", "Fees")}${tile("hostels", "Hostels")}${tile("gym", "Gym")}${tile("colleges", "Colleges")}${tile("asks", "Ask")}${tile("help", "Help")}</nav>
-      ${driver ? "" : `<div class="duos">${A.gymCard()}${A.cloud.session ? A.seniorStrip() : ""}</div>`}
+      <nav class="apps" aria-label="Sections">${own ? own.apps.filter(([k]) => k !== "exams" || EX).map(([k, t]) => tile(k, t)).join("") : `${EX ? tile("exams", "Exams") : ""}${tile("learn", "Study")}${tile("fees", "Fees")}${tile("hostels", "Hostels")}${tile("gym", "Gym")}${tile("colleges", "Colleges")}${tile("asks", "Ask")}${tile("help", "Help")}`}</nav>
+      ${driver ? "" : `<div class="duos">${A.gymCard()}${A.cloud.session && !own ? A.seniorStrip() : ""}</div>`}
       <a class="film" href="#campus"><b>Campus in 3D</b><small>Fly over Pantnagar</small></a>
       ${oldCard()}
       <div data-count></div>
@@ -931,7 +934,7 @@
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; bindInstall(); if (at === "wait" || at === "menu") step(""); const b = $("[data-put]"); if (b && !b.innerHTML) putCard(b); });
   addEventListener("appinstalled", () => { installer = null; bindInstall(); if (needsApp(where[0])) step("done"); else toast("Installed. Open Pantnagar from your home screen."); });
   addEventListener("hashchange", move);
-  const known = () => [A.cloud.on, !!A.cloud.session, !!A.cloud.mustAgree, !!A.cloud.askAge, !!(A.cloud.profile && A.cloud.profile.ready), ...["role", "admin", "confirmed", "listed"].map((k) => A.cloud.profile && A.cloud.profile[k])].join(), before = known();
+  const known = () => [A.cloud.on, !!A.cloud.session, !!A.cloud.mustAgree, !!A.cloud.askAge, !!A.cloud.needsId, !!(A.cloud.profile && A.cloud.profile.ready), ...["role", "admin", "confirmed", "listed"].map((k) => A.cloud.profile && A.cloud.profile[k])].join(), before = known();
   if (returning) app.innerHTML = '<p style="padding:40vh 0;text-align:center">Signing in…</p>'; else go();
   // The ways to log in may have changed since the last visit: draw them again, unless someone is already typing.
   const ways = () => !!A.cloud.ways.google + "," + !!A.cloud.ways.password, shown = ways();
