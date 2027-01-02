@@ -14,6 +14,8 @@ It is made by students and is not an official university service.
 | **Market** | Things, skills and services; Wanted; shops with menus and an order list | `market.js`, `wanted.js`, `shops.js` |
 | **People** | Messages, groups, finding people, colleges and departments | `hub.js`, `chat.js`, `people.js`, `ids.js` |
 
+**Home differs by person.** Teachers, retired teachers, alumni and staff see their own first things and their own sections (`A.HOMES` in `logic.js`). Students, and anybody who has not said who they are, see the usual Home. Drivers go to the tuk-tuk.
+
 Shared by all: `logic.js` (records on the phone and calculations), `cloud.js` (every request to the server), `cloudui.js` (sign-in, account, notices), `entry.js` (what opens without an account, the age question), `safety.js`, `team.js` and `usage.js` (for the people who run the app), `icons.js`, `art.js`, `style.css`.
 
 ## What is shared, and what stays on the phone

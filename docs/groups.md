@@ -10,7 +10,7 @@
 | **Hostel** | After the student ID is checked. The card is read on the student's own phone; its photo is not sent. Women's and men's hostels are kept apart |
 | **Gym** | Anyone who wants to |
 
-Groups for departments, colleges and societies exist in the database but are hidden for now, so that people see a few living groups and not many empty ones (`A.keepGroup` in `campus/app/logic.js`).
+Teachers, retired teachers and staff each have a group. It opens when 10 confirmed people are in it (`A.ROOM_FROM`); until then the Groups page says so. Groups for departments, colleges and societies exist in the database but are hidden for now, so that people see a few living groups and not many empty ones (`A.keepGroup` in `campus/app/logic.js`).
 
 In a group people write, reply and react, and see who has read what. Photos and videos cannot be sent, for safety. Each group can have its own admins; the team that runs the app handles reports. Who may read, join or let someone in is decided in the database ([database.md](database.md)).
 

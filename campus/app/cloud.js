@@ -192,7 +192,9 @@
   // Every conversation goes through the same functions (supabase/migrations/20261226_chat.sql). `k` names it: p.<person>, <offer>.<buyer> or g.<group>.
   C.config = config;
   const chat = (name, body = {}) => call("/rest/v1/rpc/chat_" + name, { method: "POST", body });
-  C.chatList = async () => ((await chat("list")) || []).filter((x) => x.kind !== "g" || A.keepGroup({ space_kind: x.space_kind, key: x.key })); C.chatOpen = (k, looking = true, before = null, old = "") => chat("open", { k, looking, before, old }); C.chatSend = (k, words, reply_to, pic, once) => chat("send", { k, words, reply_to: reply_to || null, pic: pic || "", once });
+  // How many people are in each of my groups, as last heard: the list of conversations does not say it, and some groups open only from a number on (A.keepGroup).
+  const sizes = {}, sized = (x) => A.keepGroup({ space_kind: x.space_kind, key: x.key, people: sizes[String(x.key || "").replace(/^g\./, "")] });
+  C.chatList = async () => { const l = (await chat("list")) || []; if (l.some((x) => x.kind === "g" && A.isRoom(x))) await C.spaces().catch(() => {}); return l.filter((x) => x.kind !== "g" || sized(x)); }; C.chatOpen = (k, looking = true, before = null, old = "") => chat("open", { k, looking, before, old }); C.chatSend = (k, words, reply_to, pic, once) => chat("send", { k, words, reply_to: reply_to || null, pic: pic || "", once });
   C.chatEdit = (k, msg, words) => chat("edit", { k, msg, words }); C.chatUndo = (k, msg) => chat("undo", { k, msg }); C.chatReact = (k, msg, face) => chat("react", { k, msg, face }); C.chatInfo = (k, msg) => chat("info", { k, msg });
   C.chatMuted = (k) => chat("muted", { k }); C.chatMute = (k, yes) => chat("mute", { k, yes }); C.chatPrefs = (show_ticks = null, show_here = null) => chat("prefs", { show_ticks, show_here });
   C.reportPerson = (other, reason, words, block) => rpcs("person_report", { other, reason, words, block }); C.reportsList = () => rpcs("reports_list"); C.reportClose = (report, block) => rpcs("report_close", { report, block });
@@ -201,7 +203,7 @@
 
   // --- Groups: who is in them is worked out in the database from what a person said about themselves ---
   C.rooms = () => !!(C.profile && "role" in C.profile);   // false until the database has groups
-  C.spaces = async () => ((await call("/rest/v1/rpc/my_spaces", { method: "POST", body: {} })) || []).filter(A.keepGroup);
+  C.spaces = async () => { const l = (await call("/rest/v1/rpc/my_spaces", { method: "POST", body: {} })) || []; for (const g of l) sizes[g.id] = g.people; return l.filter(A.keepGroup); };
   C.dropPost = (id) => call("/rest/v1/posts?id=eq." + id, { method: "DELETE" });
   C.reportPost = async (id) => { try { await call("/rest/v1/post_reports", { method: "POST", body: { post: id } }); } catch (e) { if (e.code !== "23505") throw e; } };
   C.people = (id) => call("/rest/v1/rpc/space_people", { method: "POST", body: { s: id } });

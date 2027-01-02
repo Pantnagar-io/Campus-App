@@ -375,6 +375,22 @@ test("sun and moon stand where they really are over Pantnagar", () => {
   const full = A.moonAt(at("2026-12-24T07:00:00")), dark = A.moonAt(at("2026-08-12T23:00:00")); assert.ok(full.lit > 0.98, full.lit); assert.ok(dark.lit < 0.02, dark.lit);
   const m = A.shadow(90, 10), n = A.shadow(180, 45); assert.ok(m[0] < -5 && Math.abs(m[1]) < 0.01, "morning shadows fall west"); assert.ok(Math.abs(n[1] + 1) < 0.01, "at noon they fall north");
 });
+test("home: teachers, alumni and staff see their own first things, students the usual ones", () => {
+  const app = fs.readFileSync(path.join(root, "campus/app/app.js"), "utf8"), dir = path.join(root, "campus/app"), all = fs.readdirSync(dir).filter((n) => n.endsWith(".js")).map((n) => fs.readFileSync(path.join(dir, n), "utf8")).join("\n");
+  const screen = (h) => new RegExp(`\\bS\\.${h}\\b|S\\["${h}"\\]`).test(all), named = app.match(/const SEC = \{(.+?)\};/)[1];
+  assert.deepEqual(Object.keys(A.HOMES).sort(), ["alumni", "retired", "staff", "teacher"]); for (const r of Object.keys(A.HOMES)) assert.ok(A.ROLES[r], r);
+  for (const [role, h] of Object.entries(A.HOMES)) {
+    assert.equal(h.apps.length, 8, role); assert.equal(new Set(h.apps.map((x) => x[0])).size, 8, role); assert.ok(h.rows.length >= 2 && h.rows.length <= 3, role);
+    for (const [k, , , , as] of [...h.rows, ...h.apps]) { assert.ok(screen(k), `${role}: no screen #${k}`); assert.ok(new RegExp(`\\b${as || k.split("/")[0]}: \\[`).test(named), `${role}: no icon for ${k}`); }
+  }
+  assert.equal(A.homeRows({ role: "student" }).length, 0); assert.equal(A.homeRows(null).length, 0); assert.equal(A.homeRows({ role: "" }).length, 0);
+  const first = (confirmed) => A.homeRows({ role: "teacher", confirmed }).map((r) => r[0]); assert.ok(first(true).includes("waiting")); assert.ok(!first(false).includes("waiting"));
+});
+test("the teachers' and staff group opens when enough people are in it, and the app says so until then", () => {
+  for (const kind of ["teachers", "retired", "staff"]) { assert.ok(!A.keepGroup({ kind })); assert.ok(!A.keepGroup({ kind, people: A.ROOM_FROM - 1 })); assert.ok(A.keepGroup({ kind, people: A.ROOM_FROM })); assert.ok(A.keepGroup({ space_kind: kind, kind: "g", people: 40 })); }
+  assert.ok(!A.keepGroup({ kind: "department", people: 500 })); assert.ok(!A.keepGroup({ kind: "college", people: 500 })); assert.ok(A.keepGroup({ kind: "class", people: 1 })); assert.ok(A.keepGroup({ kind: "batch" }));
+  assert.match(A.roomLine("teacher", true), /^The teachers' group opens when 10 teachers are confirmed\.$/); assert.match(A.roomLine("teacher", false), /confirms you first/); assert.match(A.roomLine("staff", true), /^The staff group opens when 10 people/); assert.equal(A.roomLine("student", true), "");
+});
 test("the weather page shows the time in India, whatever the other files add", () => {
   const at = (s) => A.clock(Date.parse(s + "+05:30")), sun = A.sunTimes(Date.parse("2026-12-30T12:00+05:30"));
   assert.equal(at("2026-12-30T07:06"), "7:06 am"); assert.equal(at("2026-12-30T00:05"), "12:05 am"); assert.equal(at("2026-12-30T17:24"), "5:24 pm");

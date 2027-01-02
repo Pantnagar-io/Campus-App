@@ -145,8 +145,35 @@
   A.isChrome = (ua) => /Chrome\/\d/.test(ua) && !/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\/|SamsungBrowser|EdgA?\/|OPR\/|OPX\/|OPT\/|UCBrowser|UBrowser|MiuiBrowser|VivoBrowser|HeyTapBrowser|OppoBrowser|RealmeBrowser|HuaweiBrowser|DuckDuckGo|YaBrowser|Vivaldi|Kiwi|PHX\/|Puffin|Brave|Whale|Silk\//i.test(ua);
   // A screen of this app, as written after the # of its address.
   // Only these groups are shown: hostels, classes (for alumni the class of their year) and one for the gym. The others are kept in the database, hidden.
+  // The groups for teachers, retired teachers and staff open when enough confirmed people are in them, so that nobody walks into an empty room.
   A.GYM_GROUP = "6e7a0000-0000-4000-8000-000000000001";
-  A.keepGroup = (g) => ["hostel", "class", "batch"].includes(g.space_kind || g.kind) || String(g.id || g.key || "").replace(/^g\./, "") === A.GYM_GROUP;
+  A.ROOM_FROM = 10;
+  A.COLLEAGUES = { teacher: "teachers", retired: "retired teachers", staff: "people from the staff" };   // who has a group of colleagues, and who is counted for it
+  A.isRoom = (g) => ["teachers", "retired", "staff"].includes(g.space_kind || g.kind);
+  A.keepGroup = (g) => ["hostel", "class", "batch"].includes(g.space_kind || g.kind) || (A.isRoom(g) && +g.people >= A.ROOM_FROM) || String(g.id || g.key || "").replace(/^g\./, "") === A.GYM_GROUP;
+  A.roomLine = (role, confirmed) => (A.COLLEAGUES[role] ? `The ${role === "staff" ? "staff" : A.COLLEAGUES[role] + "'"} group opens when ${A.ROOM_FROM} ${A.COLLEAGUES[role]} are confirmed.${confirmed ? "" : " Somebody from the team confirms you first."}` : "");
+  // Home for people who are not students: what they come for stands first. Students, and people who have not said who they are, see the usual Home.
+  // rows: [address, title, one line, "sure" = only after this person is confirmed, the section that lends its icon]; apps: [section, its name here].
+  const HELP = ["cases", "Help a student", "Answer a question, or give a real problem to work on", "", "asks"];
+  A.HOMES = {
+    teacher: {
+      rows: [["waiting", "Confirm colleagues", "Teachers and staff of your college who have joined", "sure"], ["learn/check", "Check a study guide", "They are written with AI. Your name tells students that it is right"], HELP],
+      apps: [["exams", "Exams"], ["learn", "Guides"], ["colleges", "Colleges"], ["library", "Library"], ["papers", "Forms"], ["study", "Calendar"], ["people", "People"], ["help", "Help"]],
+    },
+    retired: {
+      rows: [HELP, ["talk/new", "Tell a story", "From your years at Pantnagar"]],
+      apps: [["colleges", "Colleges"], ["people", "People"], ["photos", "Photos"], ["library", "Library"], ["learn", "Guides"], ["hostels", "Hostels"], ["papers", "Forms"], ["help", "Help"]],
+    },
+    alumni: {
+      rows: [HELP, ["groups", "Your batch", "People of your college and your year"], ["talk/new", "Share a memory", "A story or a photo from your years here"]],
+      apps: [["people", "People"], ["photos", "Photos"], ["colleges", "Colleges"], ["papers", "Certificates"], ["library", "Library"], ["learn", "Study"], ["hostels", "Hostels"], ["help", "Help"]],
+    },
+    staff: {
+      rows: [["news", "Notices", "News for everybody on campus"], ["papers", "Certificates and forms", "The pages that students ask about"], ["help", "Phone numbers", "Offices, hospital, security, wardens"]],
+      apps: [["colleges", "Colleges"], ["hostels", "Hostels"], ["fees", "Fees"], ["exams", "Exams"], ["study", "Calendar"], ["library", "Library"], ["people", "People"], ["photos", "Photos"]],
+    },
+  };
+  A.homeRows = (p) => { const h = p && A.HOMES[p.role]; return h ? h.rows.filter((r) => r[3] !== "sure" || p.confirmed) : []; };
   // Installing and alerts are asked for at the moment they help, each with its own reason. Only what the app really does is promised:
   // the phone is told about messages, posts in a group and notices; nothing tells it that an order is ready.
   A.MOMENTS = {

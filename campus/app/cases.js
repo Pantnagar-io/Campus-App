@@ -48,19 +48,21 @@
   A.seniorStrip = () => `<a class="duo senior" href="#cases">${A.basket()}<span><b>Ask a senior</b><small>One question can become real work</small></span></a>`;
   A.caseScreens = ({ S, page, esc }) => {
     const live = () => A.cloud.on && A.cloud.session && A.cloud.profile && A.cloud.profile.ready;
+    // Alumni and teachers are asked to help; everybody else may ask.
+    const helps = () => ["alumni", "teacher", "retired"].includes(A.cloud.profile.role);
     S.cases = () => {
       if (!live()) { location.replace("#home"); return; }
-      const alum = A.cloud.profile.role === "alumni";
-      page("Ask a senior", `${A.basket(true)}<p>${alum ? "Give students a real problem from your lab or your work, or answer one of theirs." : "Stuck on something? Seniors who studied here and teachers can answer you."}</p><a class="btn main" href="#talk/new?ask">${alum ? "Give a problem" : "Ask your question"}</a>${A.caseCard()}<h2>From alumni</h2><div data-alumni aria-live="polite"><p class="dim">Loading…</p></div>${A.treeLine()}`);
+      const helper = helps();
+      page(helper ? "Help a student" : "Ask a senior", `${A.basket(true)}<p>${helper ? "Give students a real problem from your lab or your work, or answer one of theirs." : "Stuck on something? Seniors who studied here and teachers can answer you."}</p><a class="btn main" href="#talk/new?ask">${helper ? "Give a problem" : "Ask your question"}</a>${helper ? '<a class="btn wide" href="#talk">See what students write</a>' : ""}${A.caseCard()}<h2>From alumni</h2><div data-alumni aria-live="polite"><p class="dim">Loading…</p></div>${A.treeLine()}`);
       A.fromAlumni(document.querySelector("[data-alumni]"));
     };
     S["cases/id"] = (id) => {
       const c = A.CASES.find((x) => x.id === id); if (!live() || !c) { location.replace(live() ? "#cases" : "#home"); return; }
       const link = ([t, s, u]) => `<a class="tw-link case-link" href="${esc(u)}"${/^https/.test(u) ? ' target="_blank" rel="noopener"' : ""}><span><b>${esc(t)}</b><small>${esc(s)}</small></span><span aria-hidden="true">${/^https/.test(u) ? "↗" : "›"}</span></a>`;
       const say = ([[name, line, col], words, end]) => `<article class="tw"><span class="tw-face">${A.face(name, col, "")}</span><div><p class="tw-who"><b>${esc(name)}</b>${/^Alumni/.test(line) ? ' <span class="tag">Alumni</span>' : ""}</p><p class="tw-line">${esc(line.replace(/^Alumni, now /, "Now "))}</p><p class="tw-text">${esc(words)}</p>${end ? c.end.links.map(link).join("") : ""}</div></article>`;
-      const other = A.CASES.find((x) => x.id !== id), alum = A.cloud.profile.role === "alumni";
+      const other = A.CASES.find((x) => x.id !== id), helper = helps();
       page(c.kind, `<p class="note case-note"><b>Demo.</b> This conversation is written to show how it can go. ${esc(c.end.real)}</p><h2 class="case-h">${esc(c.title).replace(/tuk-tuk/g, "<span class=\"nw\">$&</span>")}</h2><ol class="case">${c.steps.map(([h, says]) => `<li><h3>${esc(h)}</h3>${says.map(say).join("")}</li>`).join("")}</ol>
-        <h2>${alum ? "What is stuck where you are?" : "What are you stuck on?"}</h2><p>${alum ? "Give students a real problem from your lab or your work. Or answer one of theirs." : "Ask it the same way. One clear question is enough. Seniors and teachers can answer under it."}</p><a class="btn main" href="#talk/new?ask">${alum ? "Give a problem" : "Ask your question"}</a>
+        <h2>${helper ? "What is stuck where you are?" : "What are you stuck on?"}</h2><p>${helper ? "Give students a real problem from your lab or your work. Or answer one of theirs." : "Ask it the same way. One clear question is enough. Seniors and teachers can answer under it."}</p><a class="btn main" href="#talk/new?ask">${helper ? "Give a problem" : "Ask your question"}</a>
         <a class="next" href="#cases/${other.id}"><span><b>${esc(other.title)}</b><small>${other.kind} · Demo</small></span></a>${A.treeLine(id)}`, "#cases");
     };
   };
