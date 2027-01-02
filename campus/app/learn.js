@@ -127,7 +127,10 @@
       if (C && C.session) C.checks(code).then((v) => { const w = box.querySelector("[data-who]"); if (v && w) w.innerHTML = (v.ok.length ? ul(v.ok.map(named).join("")) : '<p class="dim">Nobody has approved it yet.</p>') + (v.changes ? `<p class="dim">${v.changes} ${v.changes === 1 ? "person has" : "people have"} suggested changes.</p>` : ""); }).catch(() => {});
     };
     S["learn/check"] = (_, q) => {
-      const code = q.get("c"), ex = examOf(code), as = q.get("as"); if (!ex || !A.GUIDES[code]) { S.learn(); return; }
+      const code = q.get("c"), ex = code && examOf(code), as = q.get("as");
+      // Without a course: all guides, to choose one. From Home, for teachers.
+      if (!code) { const me = C && C.session && C.profile && C.profile.role === "teacher" ? "&as=teacher" : ""; page("Check a study guide", `<p>These guides were written with AI. Choose a course you know. Approve it, or say what should change.</p>${ul(Object.keys(A.GUIDES).map((c) => [c, examOf(c)]).filter((x) => x[1]).sort((a, b) => (a[1][1] < b[1][1] ? -1 : 1)).map(([c, e]) => `<li><a href="#learn/check?c=${enc(c)}${me}"><span class="mid"><b>${esc(e[1])}</b><small>${esc(c)}</small></span><span aria-hidden="true">›</span></a></li>`).join(""))}`, "#learn"); return; }
+      if (!ex || !A.GUIDES[code]) { S.learn(); return; }
       if (!C || !C.session) { page("Proofread", '<p>Log in first, so that we know who checked it.</p><a class="btn main" href="#signin">Log in</a>', home(code)); return; }
       const url = (r) => `#learn/check?c=${enc(code)}&as=${r}`;
       page("Proofread", `<p><b>${esc(ex[1])}</b></p><p>This was written by AI. We want any teacher or student of this course to proofread it.</p>
