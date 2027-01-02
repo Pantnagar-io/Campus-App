@@ -931,7 +931,7 @@
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; bindInstall(); if (at === "wait" || at === "menu") step(""); const b = $("[data-put]"); if (b && !b.innerHTML) putCard(b); });
   addEventListener("appinstalled", () => { installer = null; bindInstall(); if (needsApp(where[0])) step("done"); else toast("Installed. Open Pantnagar from your home screen."); });
   addEventListener("hashchange", move);
-  const known = () => [A.cloud.on, !!A.cloud.session, !!A.cloud.mustAgree, !!A.cloud.askAge, !!(A.cloud.profile && A.cloud.profile.ready), ...["role", "admin", "confirmed", "listed"].map((k) => A.cloud.profile && A.cloud.profile[k])].join(), before = known();
+  const known = () => [A.cloud.on, !!A.cloud.session, !!A.cloud.mustAgree, !!A.cloud.askAge, !!A.cloud.needsId, !!(A.cloud.profile && A.cloud.profile.ready), ...["role", "admin", "confirmed", "listed"].map((k) => A.cloud.profile && A.cloud.profile[k])].join(), before = known();
   if (returning) app.innerHTML = '<p style="padding:40vh 0;text-align:center">Signing in…</p>'; else go();
   // The ways to log in may have changed since the last visit: draw them again, unless someone is already typing.
   const ways = () => !!A.cloud.ways.google + "," + !!A.cloud.ways.password, shown = ways();

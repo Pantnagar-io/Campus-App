@@ -4,7 +4,7 @@
 (() => {
   "use strict";
   const A = (window.CampusApp = window.CampusApp || {});
-  const KEY = "pantnagar-app:v1:session", ON = "pantnagar-app:v1:cloud", WHO = "pantnagar-app:v1:profile", VER = "pantnagar-app:v1:verifier", BACK = "pantnagar-app:v1:back", WAYS = "pantnagar-app:v1:ways", MUST = "pantnagar-app:v1:must-agree", SAID = "pantnagar-app:v1:said-yes";
+  const KEY = "pantnagar-app:v1:session", ON = "pantnagar-app:v1:cloud", WHO = "pantnagar-app:v1:profile", VER = "pantnagar-app:v1:verifier", BACK = "pantnagar-app:v1:back", WAYS = "pantnagar-app:v1:ways", MUST = "pantnagar-app:v1:must-agree", NOID = "pantnagar-app:v1:needs-id", SAID = "pantnagar-app:v1:said-yes";
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage is blocked: signed in until the page closes */ } };
   const C = (A.cloud = { on: /^http/.test(location.protocol) && read(ON) !== false, session: read(KEY), profile: read(WHO), mustAgree: !!read(MUST), error: "", busy: false, ways: read(WAYS) || { password: true, google: true } });  // registering is shown at once, also when the internet is slow
@@ -18,6 +18,9 @@
   A.handOn = (href, fresh) => { const u = new URL(href), q = u.searchParams; return u.hostname === "teerthasrirathod.github.io" && !fresh && (q.has("code") || q.has("error")) ? "https://pantnagar-io.github.io/Campus-App/app/" + u.search : ""; };
   const secretOf = () => { const v = read(VER); return v && v.s && Date.now() - v.at < 9e5 ? v.s : ""; };
   C.uid = () => (C.session ? C.session.uid : "");
+  C.needsId = !!read(NOID);
+  C.mustId = () => !!(C.session && C.profile && C.profile.ready && C.profile.role === "student" && C.profile.listed && !C.profile.admin);
+  C.idGiven = (yes = true) => { C.needsId = !yes; write(NOID, yes ? null : true); };
 
   // Internet that hangs gives no error by itself, and a button would say "Saving…" for ever. So every question has an end: 20 seconds, and for a
   // file as long as it needs on a slow line (10 kB a second). `late` marks the end of the patience.
@@ -52,7 +55,7 @@
   const dropDrafts = () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith("pantnagar-app:v1:draft")) localStorage.removeItem(k); } catch { /* storage is blocked: nothing was kept */ } };
   // The same for the tuk-tuk page: the last ride with its start code, the places, and a driver's name and number.
   const dropRides = () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith("tuktuk-")) localStorage.removeItem(k); } catch { /* nothing was kept */ } };
-  C.forget = () => { setSaid(null); must(false); dropDrafts(); dropRides(); C.askAge = false; C.session = C.profile = C.left = null; write(KEY, null); write(WHO, null); };
+  C.forget = () => { C.idGiven(); setSaid(null); must(false); dropDrafts(); dropRides(); C.askAge = false; C.session = C.profile = C.left = null; write(KEY, null); write(WHO, null); };
   const token = async () => {
     if (!C.session) throw new Error("signed out");
     if (C.session.until - Date.now() > 60000) return C.session.access;
@@ -95,6 +98,8 @@
     if (me && me[0]) { C.profile = me[0]; write(WHO, C.profile); } else { C.forget(); return; }
     await tellYes();
     try { must(!(C.saidYes() && !said.kept && said.version >= A.TERMS) && !((await call("/rest/v1/rpc/my_agreement", { method: "POST", body: {} })) >= A.TERMS)); } catch { /* offline, or a database without this yet: nobody is kept out */ }
+    // Has this student given the ID? Kept on the phone, so that it is asked at once next time. Not known (no internet): nobody is kept out.
+    if (C.mustId()) try { const m = ((await call("/rest/v1/rpc/id_mine", { method: "POST", body: {} })) || [])[0]; C.idGiven(!!m && m.state !== "no"); } catch { /* as it was */ }
     if (A.ageOnce && A.ageOnce() && !C.saidYes()) try { C.askAge = !(await call("/rest/v1/rpc/said_adult", { method: "POST", body: {} })); } catch { /* not known: nobody is asked */ }
   };
   // For people who already have an account: yes to today's terms. The age is asked by itself (A.AGE_ONCE in entry.js).
@@ -124,6 +129,7 @@
     const put = (b) => call(`/rest/v1/profiles?id=eq.${C.uid()}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: { ...b, ready: true } });
     let r; try { r = await put(v); } catch (e) { if (e.code !== "PGRST204") throw e; r = await put({ name: v.name, college: v.college, year: v.year }); } // the database does not have the newer columns yet
     C.profile = r[0]; C.left = null; write(WHO, C.profile);
+    if (C.mustId()) try { const m = (await C.idMine())[0]; C.idGiven(!!m && m.state !== "no"); } catch { /* asked when the app opens again */ }
   };
   C.signOut = async () => { await C.push.off().catch(() => {}); try { await call("/auth/v1/logout?scope=local", { method: "POST" }); } catch { /* gone anyway */ } C.forget(); };
   // Every file goes before the account does: afterwards nobody is left who may delete them. So a box that cannot be emptied stops it, and the person can try again.
