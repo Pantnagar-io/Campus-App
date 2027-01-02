@@ -1,0 +1,50 @@
+# The gate: checks the campus app and the tuk-tuk map on every pull request, before the change can reach main and go live.
+# No `paths` filter on purpose: "App checks" is meant to be a required check, and a required check that is skipped blocks the merge.
+# It uses no secrets and can only read, so it is safe for pull requests from forks. Settings that go with it: docs/publishing.md.
+name: app
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # The branch rules for main ask for this name. Change it in both places or nothing can be merged.
+    name: App checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Tests of the app and the tuk-tuk map
+        run: node --test tools/*.test.mjs
+      - name: Tests of the database rules (when the script exists)
+        run: npm run test:db --if-present
+      - name: Build the site
+        run: node tools/make_site.mjs
+      - name: The pages the app needs are in the site
+        run: |
+          missing=0
+          for f in app/index.html app/sw.js privacy.html terms.html delete-account.html; do
+            if [ -s "site/$f" ]; then
+              echo "site/$f  $(wc -c < "site/$f") bytes"
+            else
+              echo "::error::site/$f is missing or empty"
+              missing=1
+            fi
+          done
+          exit $missing

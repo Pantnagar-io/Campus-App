@@ -77,7 +77,7 @@ What a guest chooses, such as exams and finished topics, stays on the phone and 
 
 **Google login:** Supabase sends people back to the first address unless the other one is in its list (Authentication, URL Configuration, Redirect URLs). The first address hands such a login on to the second (`A.handOn` in `cloud.js`).
 
-A browser treats them as two apps: logins, installed icons and alerts belong to one address. **So the old one must keep working, with the same version.** The [`pages`](../.github/workflows/pages.yml) workflow publishes the first. The second is a copy of the same files in the repository `teerthasrirathod/teerthasrirathod.github.io`, folder `gbpuat-pantnagar-digital-twin/`, and has to be copied again after each publish (the `gh-pages` branch of this repository is exactly what to copy). Do not rename or move that repository, and do not make a new one called `gbpuat-pantnagar-digital-twin`: either would break the old links.
+A browser treats them as two apps: logins, installed icons and alerts belong to one address. **So the old one must keep working, with the same version.** The [`pages`](../.github/workflows/pages.yml) workflow publishes the first. The second is a copy of the same files in the repository `teerthasrirathod/teerthasrirathod.github.io`, folder `gbpuat-pantnagar-digital-twin/`, and fetches them by itself, usually within an hour of a publish: [publishing.md](publishing.md#the-copy-at-the-older-address). Do not rename or move that repository, and do not make a new one called `gbpuat-pantnagar-digital-twin`: either would break the old links.
 
 Changing the address again, for example to a domain of our own, means that people log in and install once more. Plan it as one move.
 
@@ -94,8 +94,10 @@ They show an idea on one phone. No office is connected.
 
 1. `node --test tools/*.test.mjs`
 2. `node tools/make_site.mjs`, then open `site/app/` on a phone-sized screen, light and dark.
-3. Push to `main`. The workflow tests again and publishes in a few minutes.
-4. Copy the result to the first address (see above) and open both.
+3. Open a pull request to `main`. **App checks** has to be green, and somebody else reads the change.
+4. Merge. The workflow tests again and publishes in a few minutes. The older address follows, usually within an hour. Open both.
+
+The rules for `main` and what to do when something is stuck: [publishing.md](publishing.md).
 
 ## Making it a store app
 

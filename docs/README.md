@@ -6,6 +6,7 @@ Start with the first two. The rest is for the part you work on.
 | --- | --- |
 | [vision.md](vision.md) | Why this exists: a digital university, Mission Latency and CME Labs |
 | [app.md](app.md) | What the app does, how the code is arranged, how it is published |
+| [publishing.md](publishing.md) | From a change to both addresses: the checks, the rules for `main`, the copy |
 | [database.md](database.md) | Accounts, tables, who may read what, phone alerts |
 | [groups.md](groups.md) | Hostel, class and gym groups, and what a complete campus needs next |
 | [../campus/app/guides/README.md](../campus/app/guides/README.md) | How a course outline becomes a study guide |

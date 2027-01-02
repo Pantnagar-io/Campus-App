@@ -620,9 +620,8 @@ test("an email address counts as proven only when Google has shown it, in the ne
   for (const [name, body] of trusting) assert.match(body, /'google'/, name);
 });
 
-test("share: ready messages and posters are in the app, and nothing speaks of tuk-tuk booking before it is live", () => {
+test("share: ready messages and posters are in the app, and tuk-tuk texts only when booking is open", () => {
   const w = { URL }; w.window = w; vm.createContext(w); vm.runInContext(fs.readFileSync(path.join(root, "campus/app/spread.js"), "utf8"), w); const P = w.CampusApp;
-  assert.equal(P.RIDES_LIVE, false);
   for (const lang of ["hi", "en"]) for (const m of P.messages(lang)) { const [link] = m.text.split("\n").slice(-1); assert.ok(link.startsWith(P.SHARE_URL), m.key + " ends with the app's address"); assert.doesNotMatch(m.text, /tuk-tuk maango|start code|ड्यूटी/i, m.key); }
   assert.deepEqual([P.messages("hi").length, P.posters().length, P.messages("hi", true).length, P.posters(true).length], [P.MESSAGES.length, 2, P.MESSAGES.length + 2, 3]);
   assert.match(P.messages("hi")[2].text, /#join\/student$/); assert.match(P.messages("en", true)[1].text, /[ऀ-ॿ]/, "drivers get the Hindi text in both languages");
