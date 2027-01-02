@@ -85,9 +85,14 @@ async function fill(db) {
   // Hostels: Kavita first, because the owner has met her; then Asha waits for Kavita, and Dev for the team.
   const hostel = (key) => val("select id from public.spaces where key = $1", [`hostel:${key}`]);
   at.women = await hostel("sarojini"); at.men = await hostel("nehru"); at.otherWomen = await hostel("kasturba"); at.otherMen = await hostel("pant");
-  const claim = (who, num, sex, h) => as(who).call("id_claim", { num, joined: 2025, sex, lateral_entry: false, hostel: h, seen: false });
+  const claim = (who, num, sex, h, joined = 2025) => as(who).call("id_claim", { num, joined, sex, lateral_entry: false, hostel: h, seen: false });
   await claim("kavita", "5170474", "f", at.women); await as("owner").call("keeper_set", { s: at.women, who: WHO.kavita, yes: true });
-  await claim("asha", SECRET.ashaNum, "f", at.women); await claim("dev", SECRET.devNum, "m", at.men);
+  // A class group opens with an accepted ID. Asha's was accepted when she lived in no hostel; now she has moved into one, and that waits for Kavita.
+  // She is always in her first year: a session begins in July (private.study_year).
+  at.joined = await val("select extract(year from d)::int - case when extract(month from d) < 7 then 1 else 0 end from (select now() at time zone 'Asia/Kolkata' as d) t");
+  await claim("asha", SECRET.ashaNum, "f", null, at.joined); await as("people").call("id_decide", { who: WHO.asha, yes: true, reason: "" });
+  await claim("asha", SECRET.ashaNum, "f", at.women, at.joined);
+  await claim("dev", SECRET.devNum, "m", at.men);
   await claim("bala", SECRET.balaNum, "m", at.men); await as("ids").call("id_decide", { who: WHO.bala, yes: true, reason: "" });
 
   // Between two people, about an offer, and in groups.
