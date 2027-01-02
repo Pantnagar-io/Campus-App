@@ -274,7 +274,7 @@
   C.idClaim = (v) => rpcs("id_claim", v); C.idForget = async () => { const l = (await call("/storage/v1/object/list/cards", { method: "POST", body: { prefix: C.uid(), limit: 100 } })) || []; if (l.length) await call("/storage/v1/object/cards", { method: "DELETE", body: { prefixes: l.map((f) => `${C.uid()}/${f.name}`) } }); return rpcs("id_forget"); };
   // After the ID the server may know the year of study better than the page does.
   C.fresh = async () => { const r = await call(`/rest/v1/profiles?id=eq.${C.uid()}`); if (r && r[0]) { C.profile = r[0]; write(WHO, C.profile); } };
-  C.idMine = () => rpcs("id_mine"); C.idList = () => rpcs("id_list"); C.idCounts = () => rpcs("id_counts");
+  C.idMine = () => rpcs("id_mine"); C.idList = () => rpcs("id_list"); C.idAccepted = async () => { try { return (await rpcs("id_accepted")) || []; } catch (e) { if (e.status === 404) return []; throw e; } }; C.idCounts = () => rpcs("id_counts");
   C.idSave = async (v, blob) => { let card = ""; if (blob) { card = `${C.uid()}/${Date.now().toString(36)}${b64(crypto.getRandomValues(new Uint8Array(12))).toLowerCase().replace(/[^0-9a-z]/g, "")}.jpg`; await call("/storage/v1/object/cards/" + card, { method: "POST", body: blob, headers: { "Content-Type": "image/jpeg" } }); }
     try { localStorage.removeItem("pantnagar-app:v1:card-gone"); const r = await rpcs("id_save", { ...v, card }); if (card) uncard(card); return r; } catch (e) { if (card) await call("/storage/v1/object/cards", { method: "DELETE", body: { prefixes: [card] } }).catch(() => {}); throw e; } };
   // Older cards of mine go when a new one is sent.

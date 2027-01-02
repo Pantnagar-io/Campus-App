@@ -165,7 +165,16 @@
     // --- For the people who run the app ---------------------------------------------------------------------------
     S.ids = async () => {
       if (!live()) { location.replace("#home"); return; }
-      const at = here(), back = C.profile.admin ? "#dashboard" : "#groups"; page("Student IDs", '<p>Accept only who lives there. The phone read these cards; it cannot know whose hand held them.</p><div data-box><p class="dim">Loading…</p></div><div data-sum></div>', back);
+      const at = here(), back = C.profile.admin ? "#dashboard" : "#groups"; page("Student IDs", '<p>Accept only who lives there. The phone read these cards; it cannot know whose hand held them.</p><div data-box><p class="dim">Loading…</p></div><div data-ok></div><div data-sum></div>', back);
+      const undo = async () => {
+        const box = $("[data-ok]"); let g; try { g = await C.idAccepted(); } catch { return; } if (here() !== at || !box) return;
+        box.innerHTML = g.length ? `<details><summary class="btn">Accepted in the last 14 days (${g.length})</summary><p class="dim">Was one of them wrong? Taking it back closes the groups, and the student has to send the ID again.</p>${ul(g.map((x, i) => `<li><div class="row"><span><b>${esc(x.name)}</b><small>${esc([x.line, x.hostel_name || "no hostel"].filter(Boolean).join(", "))}</small></span><button type="button" class="btn sm stop" data-back="${i}">Take back</button></div></li>`).join(""))}</details>` : "";
+        for (const b of box.querySelectorAll("[data-back]")) b.onclick = async () => {
+          const x = g[+b.dataset.back]; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again"; setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.textContent = "Take back"; } }, 3500); return; }
+          b.disabled = true; try { await C.idDecide(x.person, false, "It was accepted by mistake. Please send your ID again.", ""); toast(`${x.name.split(" ")[0]}: taken back`); b.closest("li").remove(); } catch (e) { b.disabled = false; b.textContent = "Take back"; toast(C.say(e)); }
+        };
+      };
+      undo();
       let l, c; try { [l, c] = await Promise.all([C.idList(), C.idCounts(), A.teamMe()]).then((r) => { if (!r[2]) location.replace("#home"); return r; }); } catch (e) { if (here() === at) failed($("[data-box]"), e, S.ids); return; } if (here() !== at) return;
       const by = new Map(); for (const r of c) { const k = r.joined; if (!by.has(k)) by.set(k, { f: [], m: [] }); by.get(k)[r.sex].push(r); }
       const sum = (x) => x.reduce((n, r) => n + Number(r.n), 0), names = (x) => x.map((r) => `${esc(r.hostel_name || "No hostel")} ${r.n}`).join(", ") || "Nobody yet";
@@ -175,7 +184,7 @@
         <dl class="says">${[["Number", `<b>${esc(x.num)}</b>`], ["On the card", esc(says(x, "course"))], [says(x, "year") ? "Admission" : "Batch", `${x.joined}${x.lateral_entry ? ", lateral entry" : ""}${says(x, "year") || !x.card_says ? "" : ", chosen"}`], ["Hostel", `${esc(x.hostel_name || "Lives in no hostel")}, ${x.sex === "f" ? "woman" : "man"}`]].filter((r) => r[1]).map(([t, v]) => `<dt>${t}</dt><dd>${v}</dd>`).join("")}</dl>
         <button class="btn main wide" data-yes>Accept</button><p class="lab">Reject</p><div class="acts">${A.ID_NO.map(([t], n) => `<button class="btn sm stop" data-w="${n}">${t}</button>`).join("")}</div></article>`).join("")}` : "<p>Nothing is waiting.</p>";
       for (const a of app.querySelectorAll(".idc")) {
-        const x = l[+a.dataset.i], end = async (yes, why = "") => { for (const b of a.querySelectorAll("button")) b.disabled = true; try { await C.idDecide(x.person, yes, why, x.card); toast(`${x.name.split(" ")[0]}: ${yes ? "accepted" : "rejected"}`); a.remove(); if (here() === at) count(); A.teamMe(true).catch(() => {}); } catch (e) { for (const b of a.querySelectorAll("button")) b.disabled = false; toast(C.say(e)); } };
+        const x = l[+a.dataset.i], end = async (yes, why = "") => { for (const b of a.querySelectorAll("button")) b.disabled = true; try { await C.idDecide(x.person, yes, why, x.card); toast(`${x.name.split(" ")[0]}: ${yes ? "accepted" : "rejected"}`); a.remove(); if (here() === at) { count(); undo(); } A.teamMe(true).catch(() => {}); } catch (e) { for (const b of a.querySelectorAll("button")) b.disabled = false; toast(C.say(e)); } };
         if (x.card) a.querySelector("[data-see]").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { const u = URL.createObjectURL(await C.cardFile(x.card)); b.outerHTML = `<img src="${u}" alt="Card of ${esc(x.name)}">`; } catch (y) { b.disabled = false; toast(C.say(y)); } };
         a.querySelector("[data-yes]").onclick = () => end(true); for (const w of a.querySelectorAll("[data-w]")) w.onclick = () => end(false, A.ID_NO[+w.dataset.w][1]);
       }
