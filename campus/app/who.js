@@ -68,7 +68,7 @@
     return { profile: p };
   };
   // Saying yes to the terms and the privacy policy. The version is the later "Last changed" of the two pages. A new one asks everybody once more.
-  A.TERMS = "2027-01-01";
+  A.TERMS = "2027-01-02";
   A.badAgree = (x) => (!x.terms ? "Tick the box if you agree. सहमत हैं तो बॉक्स पर टिक करें।" : "");
   // Older accounts said only a year; it tells who most of them are.
   A.guessRole = (p) => (p.role || (p.year === "Teacher" ? "teacher" : p.year === "Staff" ? "staff" : p.year ? "student" : ""));

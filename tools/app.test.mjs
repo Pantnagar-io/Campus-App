@@ -590,6 +590,7 @@ test("student IDs to decide: what is unusual comes first, then who waited longes
   const at = (h) => `2026-12-28T${h}:00:00Z`, line = "B.Tech, Civil Engineering, 2nd year", says = { name: true, course: "B.Tech, Civil Engineering", year: 2025 };
   const l = [{ num: "1", line, card_says: says, created_at: at("09") }, { num: "2", line, card_says: { ...says, name: false }, created_at: at("11") }, { num: "3", line, card_says: { ...says, name: false }, twin: true, created_at: at("12") }, { num: "4", line, card_says: says, created_at: at("08") }, { num: "5", line, card_says: { ...says, course: "M.Sc." }, created_at: at("10") }];
   assert.deepEqual(plain(A.idOrder(l)).map((x) => x.num), ["3", "5", "2", "4", "1"]); assert.deepEqual(plain(A.idOdd(l[0])), []); assert.equal(A.idOdd({ line, card_says: {} }).length, 1); assert.deepEqual(plain(A.idOdd({ line, card_read: true })), [], "read by an older app");
+  const typed = { line, card_says: { name: false, course: A.TYPED } }; assert.match(A.idOdd(typed)[0], /See the card yourself/); assert.equal(A.idOdd({ ...typed, twin: true }).length, 2);
   for (const [, why] of A.ID_NO) assert.ok(why.length <= 120);
 });
 test("the student ID screen: no number is typed, and the phone never says yes", () => {
