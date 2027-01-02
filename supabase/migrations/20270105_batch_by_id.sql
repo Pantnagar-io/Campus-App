@@ -35,7 +35,7 @@ create trigger id_moves after insert or delete or update of state, num, joined, 
 create function private.keep_year() returns trigger language plpgsql security definer set search_path = '' as $$
 declare i public.student_ids;
 begin
-  if new.role <> 'student' then return new; end if;
+  if new.role <> 'student' or new.year = 'Driver' then return new; end if;
   select * into i from public.student_ids x where x.person = new.id; if i.person is null or i.state = 'no' then return new; end if;
   new.year := private.study_year(i.joined, i.lateral_entry);
   if i.state = 'ok' and (old.degree, old.department, old.college) is distinct from (new.degree, new.department, new.college) then update public.student_ids x set state = 'waiting', created_at = now() where x.person = new.id; end if;
