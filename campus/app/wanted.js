@@ -50,11 +50,11 @@
       const v0 = o || { title: A.text(q && q.get("t"), 80), note: "", price: null, need_by: "", place: "", photo: "" }, now = new Date(), min = new Date(now - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10), put = o ? "Save" : "Ask everyone"; let blob = null;
       page(o ? "Change" : "What do you want?", `<form><label>What do you want made or done?<input name="title" maxlength="80" minlength="2" required autocomplete="off" placeholder="A shoe prototype from my sketch" value="${esc(v0.title)}"></label><label>Tell them how it should be<textarea name="note" maxlength="400" placeholder="Size, material, how many">${esc(v0.note)}</textarea></label><label>Photo or sketch <small>(optional)</small><input type="file" accept="image/*" data-photo></label><div data-prev>${v0.photo ? `<img src="${esc(v0.photo)}" alt="" style="width:100%;border-radius:20px;margin-top:10px">` : ""}</div><div class="two"><label>Most you will pay <small>(₹, optional)</small><input name="price" type="number" inputmode="decimal" min="0" max="1000000" step="any" value="${v0.price == null ? "" : v0.price}"></label><label>Needed by <small>(optional)</small><input name="need_by" type="date"${o ? "" : ` min="${min}"`} value="${esc(v0.need_by || "")}"></label></div><label>Where to meet <small>(optional)</small><input name="place" maxlength="60" autocomplete="off" placeholder="Library steps" value="${esc(v0.place)}"></label><p class="dim">Everyone signed in sees this with your name. No phone numbers, alcohol, tobacco, drugs, weapons, or work that will be marked as yours.</p><p class="err" role="alert"></p><button class="btn main">${put}</button></form>`, o ? "#wanted/" + o.id : "#wanted");
       $("[data-photo]").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const url = await shrink(f); blob = await (await fetch(url)).blob(); $("[data-prev]").innerHTML = `<img src="${url}" alt="Your picture" style="width:100%;border-radius:20px;margin-top:10px">`; } catch { toast("That picture could not be read."); } };
-      onForm((v) => {
+      onForm((v, wrong) => {
         if (A.text(v.title).length < 2) return "Write what you want.";
         if (A.hasPhone([v.title, v.note, v.place].join(" | "))) return "Take the phone number out. People can message you here.";
         const b = $("form > .main"); b.disabled = true; b.textContent = "Saving…";
-        C.putOffer({ ...v, kind: "want", unit: "all" }, o, blob).then((r) => { toast(r.held ? "Saved. We look at it before others see it." : o ? "Saved" : "Everyone can see it now"); location.hash = "#wanted/" + r.id; }).catch((e) => { b.disabled = false; b.textContent = put; $(".err").textContent = C.say(e); });
+        C.putOffer({ ...v, kind: "want", unit: "all" }, o, blob).then((r) => { toast(r.held ? "Saved. We look at it before others see it." : o ? "Saved" : "Everyone can see it now"); location.hash = "#wanted/" + r.id; }).catch((e) => { b.disabled = false; b.textContent = put; wrong(C.say(e)); });
         return "";
       });
     };
@@ -82,7 +82,7 @@
       twice($("[data-bad]"), "Tap again to report", async () => { await C.report(o, "wanted"); toast("Thank you. We will look at it."); });
       if ($("[data-change]")) $("[data-change]").onclick = () => { const f = $("[data-form]"); f.hidden = !f.hidden; if (!f.hidden) $("[name=price]").focus(); };
       if ($("[data-back]")) twice($("[data-back]"), "Tap again", async () => { await C.dropBid(o.id); toast("Taken back"); again(); });
-      if ($("form")) onForm((v) => { const r = A.readBid(v); if (r.error) return r.error; const b = $("form > .main"); b.disabled = true; C.putBid(o.id, r.bid).then(() => { toast(`Sent to ${o.by.split(" ")[0]}`); again(); }).catch((e) => { b.disabled = false; $(".err").textContent = C.say(e); }); return ""; });
+      if ($("form")) onForm((v, wrong) => { const r = A.readBid(v); if (r.error) return r.error; const b = $("form > .main"); b.disabled = true; C.putBid(o.id, r.bid).then(() => { toast(`Sent to ${o.by.split(" ")[0]}`); again(); }).catch((e) => { b.disabled = false; wrong(C.say(e)); }); return ""; });
     };
     // On the home screen: what other people need. Nothing is shown when there is nothing.
     A.wantRows = async (el) => { if (!el || !live()) return; try { const l = (await C.offers({ kind: "want" })).list.filter((o) => o.open && !o.mine).slice(0, 3); if (el.isConnected && l.length) el.innerHTML = `<div class="h-row"><h2>Can you do this?</h2><a href="#wanted">See all</a></div>${ul(l.map((o) => row(o)).join(""))}`; } catch { /* shown next time */ } };

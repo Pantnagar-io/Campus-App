@@ -22,7 +22,8 @@
     // The iPhone keeps an installed app apart from Safari, so the person logs in once more there. This mark (no name, no number)
     // travels with it, and the installed app then opens at "Log in", not at "Create account".
     A.gate = () => { if (C.session && !document.cookie.includes(HERE)) document.cookie = HERE + ";path=" + location.pathname + ";max-age=31536000;SameSite=Lax" + (location.protocol === "https:" ? ";Secure" : ""); return gate(); };
-    const gate = () => (!C.on ? null : !C.session ? (A.guestMay(location.hash, S) ? ((ways.at = "hello"), null) : S.login) : ["#help", "#about"].includes(location.hash) ? null : !C.profile && !C.saidYes() ? S.noprofile : !(C.profile && C.profile.ready) ? (C.saidYes() ? S.me : S.agenew) : C.mustAgree ? S.agree : A.mustAskOnce() ? S.ageonce : onlyDrives() ? (/^#me\b/.test(location.hash) ? S.drivesme : S.driver) : null);
+    const gate = () => (!C.on ? null : !C.session ? (A.guestMay(location.hash, S) ? ((ways.at = "hello"), null) : S.login) : ["#help", "#about"].includes(location.hash) ? null : !C.profile && !C.saidYes() ? S.noprofile : !(C.profile && C.profile.ready) ? (C.saidYes() ? S.me : S.agenew) : C.mustAgree ? S.agree : A.mustAskOnce() ? S.ageonce : onlyDrives() ? (/^#me\b/.test(location.hash) ? S.drivesme : S.driver) : C.needsId && C.mustId() && !/^#(me|id|teamchat)\b/.test(location.hash) ? S.id : null);
+    A.again = go;
     // A driver's account is only for driving: every screen of the app leads to the tuk-tuk page, except their own account.
     const onlyDrives = () => C.profile.year === "Driver" && !C.profile.admin;
     const DRIVER = "Driver", DUTY = "../tuktuk/#driver", keepDriver = (name, tag) => { try { const w = (k, x) => localStorage.setItem("tuktuk-" + k, JSON.stringify(x)); w("role", "driver"); if (name) w("name", name); if (tag) w("tag", tag); } catch { /* typed again on the driver page */ } };
@@ -60,10 +61,10 @@
     // Yes to the terms, for people who already have an account: once for each version. New people say it when they register.
     S.agree = () => {
       page("Before you go on", `<p class="dim">Please read this once. <span lang="hi">एक बार पढ़ लीजिए।</span></p><form novalidate>${A.deal()}<p class="err" role="alert"></p><button class="btn main">I agree</button></form><p class="dim">Do not agree? Sign out, or delete your account for good.</p><div class="acts"><button type="button" class="btn" data-out>Sign out</button><button type="button" class="btn stop" data-del>Delete</button></div>`, "");
-      onForm((x) => {
+      onForm((x, wrong) => {
         const bad = A.badAgree(x); if (bad) return bad;
         const b = $("form .main"); b.disabled = true; $(".err").textContent = "";
-        C.agree().then(() => { if (C.profile && C.profile.year === DRIVER) { keepDriver(C.profile.name); location.href = DUTY; } else go(); }).catch((e) => { b.disabled = false; $(".err").textContent = C.say(e); });
+        C.agree().then(() => { if (C.profile && C.profile.year === DRIVER) { keepDriver(C.profile.name); location.href = DUTY; } else go(); }).catch((e) => { b.disabled = false; wrong(C.say(e)); });
         return "";
       });
       bindLeave();
@@ -108,7 +109,7 @@
       $("[data-back]").onclick = () => { hold(); back(); };
       for (const b of app.querySelectorAll("[data-by]")) b.onclick = () => { hold(); v.by = b.dataset.by; S.login(); };
       const eye = $("[data-eye]"); if (eye) eye.onclick = () => { const i = $("[name=password]"), on = i.type === "password"; i.type = on ? "text" : "password"; eye.textContent = on ? "Hide" : "Show"; eye.setAttribute("aria-pressed", on); };
-      onForm((x) => {
+      onForm((x, wrong) => {
         // Each step is checked with the rules of the whole registration, the later answers filled in for it.
         const last = at === 4 || at === "d2", bad = !join ? (!x.email.trim() || !x.password ? "Write your number or email, and your PIN." : "") : at === 3 ? badWho(v.role, x) : C.badJoin({ name: v.name, email: "a@b.co", password: "fill-in-12", ...x });
         if (bad) return bad;
@@ -116,7 +117,7 @@
         if (at === "d2" && !A.phone(x.email)) return "10 अंक का मोबाइल नंबर लिखें। Write a 10-digit mobile number.";
         if (join && !last) { hold(); to(steps[n]); return ""; }
         const b = $("form .main"), was = b.textContent, whole = { ...v, ...x, who: hi ? { role: "driver", college: "Tuk-tuk driver", year: DRIVER } : join ? A.readWho(v.role, v).profile : null }; b.disabled = true; b.textContent = "One moment…"; $(".err").textContent = "";
-        (join ? C.join(whole) : C.enter(x.email, x.password)).then(() => { ways.v = { by: "phone" }; ways.at = "hello"; if (C.mustAgree) { go(); return; } if (C.profile && C.profile.year === DRIVER) { keepDriver(C.profile.name, whole.tag && String(whole.tag).trim().toUpperCase()); location.href = DUTY; return; } toast("Welcome, " + ((C.profile && C.profile.name) || "").split(" ")[0]); go(); }).catch((e) => { if (C.session) { if (hi) keepDriver(whole.name, String(whole.tag || "").trim().toUpperCase()); ways.v = { by: "phone" }; ways.at = "hello"; go(); const er = $(".err"); if (C.left && er) er.textContent = C.say(e); return; } b.disabled = false; b.textContent = was; hold(); if (/already registered/.test(C.say(e))) { C.error = C.say(e); to("enter"); } else $(".err").textContent = C.say(e); });
+        (join ? C.join(whole) : C.enter(x.email, x.password)).then(() => { ways.v = { by: "phone" }; ways.at = "hello"; if (C.mustAgree) { go(); return; } if (C.profile && C.profile.year === DRIVER) { keepDriver(C.profile.name, whole.tag && String(whole.tag).trim().toUpperCase()); location.href = DUTY; return; } toast("Welcome, " + ((C.profile && C.profile.name) || "").split(" ")[0]); go(); }).catch((e) => { if (C.session) { if (hi) keepDriver(whole.name, String(whole.tag || "").trim().toUpperCase()); ways.v = { by: "phone" }; ways.at = "hello"; go(); const er = $(".err"); if (C.left && er) er.textContent = C.say(e); return; } b.disabled = false; b.textContent = was; hold(); if (/already registered/.test(C.say(e))) { C.error = C.say(e); to("enter"); } else wrong(C.say(e)); });
         return "";
       });
     };
@@ -137,17 +138,17 @@
       const driver = p.year === DRIVER, role = driver ? "" : draft.role || A.guessRole(p) || ways.v.role || "";
       const done = !first && !edit && (driver || !C.rooms() || (p.role && p.listed));
       const mail = `<p class="dim">${esc(A.showId(C.session.email))}${p.university_email ? ' · <span class="tag g">University email</span>' : ""}</p>`;
-      page(first ? "Who are you?" : edit ? "Change my answers" : "My account", done ? `<div class="person"><a href="#me/icon" aria-label="Change my picture">${A.face(p.name, "t", p.icon)}</a><h2>${esc(p.name)}</h2>${A.mail(C.uid())}<p>${esc(A.meLine(p))}</p>${driver ? "" : `<p>${{ public: "Public", private: "Private" }[p.seen_as] || "Public or private: not chosen yet"}</p>`}</div><div class="acts">${driver ? "" : `<a class="btn" href="#person/${C.uid()}">See my page</a><a class="btn" href="#me/profile">Skills and links</a>`}<a class="btn" href="#me/icon">Picture</a>${p.role === "student" ? '<a class="btn" href="#id">Student ID and hostel</a>' : ""}<a class="btn" href="#me/edit">Change my answers</a></div>${mail}${tail(p, driver)}` : `${mail}${driver ? "" : role ? `<div class="acts"><span class="btn">${A.ROLES[role][0]}</span><button class="plain" data-swap>Not me, change</button></div>` : roles("")}${driver || role ? `<form><label>Your name<input name="name" maxlength="60" required autocomplete="name" value="${esc(draft.name || p.name)}"></label>${driver ? "" : ask(role, p) + `<p class="dim">${SEEN}${A.needsConfirm(role) && !p.confirmed ? ` The ${role === "staff" ? "staff" : role === "retired" ? "retired teachers'" : "teachers'"} group opens after somebody confirms you.` : ""}</p>`}<p class="err" role="alert"></p><button class="btn main">${first ? "Start" : "Save"}</button></form>` : ""}${first || edit ? "" : tail(p, driver)}`, first ? "" : edit ? "#me" : "#home"); A.install.bind();
+      page(first ? "Who are you?" : edit ? "Change my answers" : "My account", done ? `<div class="person"><a href="#me/icon" aria-label="Change my picture">${A.face(p.name, "t", p.icon)}</a><h2>${esc(p.name)}</h2>${A.mail(C.uid())}<p>${esc(A.meLine(p))}</p>${driver ? "" : `<p>${{ public: "Public", private: "Private" }[p.seen_as] || "Public or private: not chosen yet"}</p>`}</div><div class="acts">${driver ? "" : `<a class="btn" href="#person/${C.uid()}">See my page</a><a class="btn" href="#me/profile">Skills and links</a>`}<a class="btn" href="#me/icon">Picture</a>${p.role === "student" ? '<a class="btn" href="#id">Student ID and hostel</a>' : ""}<a class="btn" href="#me/edit">Change my answers</a></div>${mail}${tail(p, driver)}` : `${mail}${driver ? "" : role ? `<div class="acts"><span class="btn">${A.ROLES[role][0]}</span><button class="plain" data-swap>Not me, change</button></div>` : roles("")}${driver || role ? `<form><label>Your name<input name="name" maxlength="60" required autocomplete="name" value="${esc(draft.name || p.name)}"></label>${driver ? "" : ask(role, p) + `<p class="dim">${SEEN}${A.needsConfirm(role) && !p.confirmed ? " " + A.roomLine(role, false) : ""}</p>`}<p class="err" role="alert"></p><button class="btn main">${first ? "Start" : "Save"}</button></form>` : ""}${first || edit ? "" : tail(p, driver)}`, first ? "" : edit ? "#me" : "#home"); A.install.bind();
       const keepName = () => { const n = $("[name=name]"); if (n) draft.name = n.value; }, swap = $("[data-swap]");
       if (swap) swap.onclick = () => { keepName(); swap.parentElement.outerHTML = roles(role); $("form").hidden = true; bindRoles(); };
       const bindRoles = () => { for (const b of app.querySelectorAll("[data-role]")) b.onclick = () => { draft.role = b.dataset.role; S.me(mode); }; };
       bindRoles(); if (role) bindAsk(role);
-      if ($("form")) onForm((v) => {
+      if ($("form")) onForm((v, wrong) => {
         if ((v.name.match(/\p{L}/gu) || []).length < 3) return "Write your full name.";
         const w = driver ? { profile: { ...(p.role ? { role: p.role } : {}), college: p.college, year: p.year } } : A.readWho(role, v), bad = w.error || (driver ? "" : badWho(role, v)); if (bad) return bad;
         const asked = !first && !p.seen_as;
         const b = $("form .main"); b.disabled = true;
-        C.saveProfile({ name: A.text(v.name, 60), ...w.profile }).then(() => { draft.role = draft.name = ""; toast(first ? "Welcome, " + C.profile.name.split(" ")[0] : "Saved"); if (first) go(); else location.hash = asked && !driver ? "#feedback?saved" : edit ? "#me" : C.rooms() ? "#groups" : "#home"; }).catch((e) => { b.disabled = false; $(".err").textContent = C.say(e); });
+        C.saveProfile({ name: A.text(v.name, 60), ...w.profile }).then(() => { draft.role = draft.name = ""; toast(first ? "Welcome, " + C.profile.name.split(" ")[0] : "Saved"); if (first) go(); else location.hash = asked && !driver ? "#feedback?saved" : edit ? "#me" : C.rooms() ? "#groups" : "#home"; }).catch((e) => { b.disabled = false; wrong(C.say(e)); });
         return "";
       });
       sw($("[data-switch]"));
@@ -179,7 +180,7 @@
       if (!live()) { location.hash = "#home"; return; }
       const at = here(), boss = !!C.profile.admin && await A.may("news"); if (here() !== at) return; page("Notices", `${boss ? '<form><label>Title<input name="title" maxlength="60" required autocomplete="off"></label><label>Message <small>(optional)</small><textarea name="body" maxlength="240"></textarea></label><p class="err" role="alert"></p><button class="btn main" data-send>Send to everybody</button></form><h2>Sent</h2>' : ""}<div data-box><p class="dim">Loading…</p></div>`);
       const draw = async () => { const box = $("[data-box]"); try { const l = await C.news(); if (here() !== at) return; box.innerHTML = l.length ? l.map((n) => `<div class="msg"><b>${esc(n.title)}</b>${n.body ? "\n" + esc(n.body) : ""}<small>${when(n.created_at)}</small>${boss ? `<button class="btn stop" data-x="${esc(n.id)}" style="margin-top:8px">Delete</button>` : ""}</div>`).join("") : "<p>No notices yet.</p>"; for (const b of box.querySelectorAll("[data-x]")) removeBtn(b, async () => { try { await C.dropNews(b.dataset.x); draw(); } catch (e) { toast(C.say(e)); } }); } catch (e) { if (here() === at) failed(box, e, draw); } };
-      if (boss) { const b = $("[data-send]"), f = $("form"), calm = () => { delete b.dataset.sure; b.textContent = "Send to everybody"; }; f.oninput = calm; onForm((v) => { if (A.text(v.title).length < 3) return "Write a title."; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again: every phone gets it"; return ""; } b.disabled = true; C.putNews(v.title, v.body).then(() => { f.reset(); $(".err").textContent = ""; toast("Sent"); draw(); }).catch((e) => { $(".err").textContent = C.say(e); }).finally(() => { b.disabled = false; calm(); }); return ""; }); }
+      if (boss) { const b = $("[data-send]"), f = $("form"), calm = () => { delete b.dataset.sure; b.textContent = "Send to everybody"; }; f.oninput = calm; onForm((v, wrong) => { if (A.text(v.title).length < 3) return "Write a title."; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again: every phone gets it"; return ""; } b.disabled = true; C.putNews(v.title, v.body).then(() => { f.reset(); wrong(""); toast("Sent"); draw(); }).catch((e) => { wrong(C.say(e)); }).finally(() => { b.disabled = false; calm(); }); return ""; }); }
       await draw();
     };
     C.onOut = () => { C.error = "You were signed out. Sign in again."; go(); };
@@ -192,9 +193,9 @@
       if (!live()) { old.market(); return; }
       const st = S.market.st2 || (S.market.st2 = { kind: "", q: "" }), mine = local().filter((o) => o.open);
       page("Market", `<a class="headbtn" href="#chats" aria-label="Messages">${A.UI.chat}<span class="count" data-n hidden></span></a>${A.marketTabs("market")}<label class="seekbar">${A.glyph("seek")}<input type="search" data-q placeholder="Bicycle, drafter, guitar lessons" aria-label="Search the market" value="${esc(st.q)}" autocomplete="off"></label><div class="pills" role="group" aria-label="Show">${FILTER.map(([k, t]) => `<button type="button" data-kind="${k}" aria-pressed="${st.kind === k}">${t}</button>`).join("")}</div><div data-list aria-live="polite"><div class="deals">${'<span class="deal ghost"><span class="dpic"></span><strong></strong><b></b></span>'.repeat(4)}</div></div>${mine.length ? `<h2>Only on this phone</h2><p class="dim">From before sign-in. Nobody else sees these yet.</p>${ul(mine.map((o) => `<li><a href="#market/new?l=${o.id}"><span><b>${esc(o.title)}</b><small>${A.priceText(o)}</small></span><span class="tag g">Post it</span></a></li>`).join(""))}` : ""}<div data-demo></div><a class="sellbtn" href="#market/new">${A.UI.plus}Sell</a>`);
-      A.bindMarketTabs(); let run = 0, all = [];
+      A.bindMarketTabs(); const list = $("[data-list]"); let run = 0, all = [];
       const draw = async (more) => {
-        const n = ++run, box = $("[data-list]");
+        const n = ++run, box = list; if (!box.isConnected) return;   // typed, and on another screen before the search began
         try {
           const r = await C.offers({ ...st, from: more ? all.length : 0 }); if (n !== run || !box.isConnected) return;
           all = more ? [...all, ...r.list.filter((x) => !all.some((y) => y.id === x.id))] : r.list;
@@ -227,11 +228,11 @@
       if (from && from.photo) st.blob = await toBlob(from.photo);
       for (const b of app.querySelectorAll("[data-kind]")) b.onchange = () => { st.kind = b.dataset.kind; };
       $("[data-photo]").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const url = await shrink(f); st.blob = await toBlob(url); $("[data-prev]").innerHTML = pic(url); $(".drop").classList.add("has"); } catch { toast("That picture could not be read."); } };
-      onForm((v) => {
+      onForm((v, wrong) => {
         if (A.text(v.title).length < 2) return "Write what it is.";
         if (A.hasPhone([v.title, v.note, v.place].join(" | "))) return "Take the phone number out. People can message you here.";
         const b = $("form > .main"); b.disabled = true; b.textContent = "Saving…";
-        C.putOffer({ ...v, kind: st.kind }, o, st.blob).then((r) => { if (from) A.dropLocal(from.id); toast(r.held ? "Saved. We look at it before others see it." : o ? "Saved" : "It is in the market"); location.hash = "#market/" + r.id; }).catch((e) => { b.disabled = false; b.textContent = o ? "Save" : "Put it in the market"; $(".err").textContent = C.say(e); });
+        C.putOffer({ ...v, kind: st.kind }, o, st.blob).then((r) => { if (from) A.dropLocal(from.id); toast(r.held ? "Saved. We look at it before others see it." : o ? "Saved" : "It is in the market"); location.hash = "#market/" + r.id; }).catch((e) => { b.disabled = false; b.textContent = o ? "Save" : "Put it in the market"; wrong(C.say(e)); });
         return "";
       });
     };
@@ -255,7 +256,7 @@
         removeBtn($("[data-del]"), async () => { try { await C.dropOffer(o); location.hash = "#market"; } catch (e) { toast(C.say(e)); } });
       } else {
         $("[data-bad]").onclick = () => { $("[data-why]").hidden = false; $("[data-why] input").focus(); };
-        onForm((v) => { C.report(o, v.why).then(() => { $("[data-why]").hidden = true; toast("Thank you. We will look at it."); }).catch((e) => { $(".err").textContent = C.say(e); }); return ""; });
+        onForm((v, wrong) => { const why = $("[data-why]"); C.report(o, v.why).then(() => { why.hidden = true; toast("Thank you. We will look at it."); }).catch((e) => { wrong(C.say(e)); }); return ""; });
       }
     };
 
