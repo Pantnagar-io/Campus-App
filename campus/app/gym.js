@@ -54,15 +54,15 @@
     { id: "hub", name: "Energy Hub Gym", where: "Jawahar Nagar, above D2 Mart", hours: [[h("5"), h("22")]], tel: "+91 96904 13200", at: [29.0117238, 79.5220272], map: "ChIJIcGlO92HoDkRASUQrNtnby4" },
     { id: "town", name: "Gym Town", where: "Rudrapur, Shimla Bahadur Road", hours: [[h("4:30"), h("22")]], tel: "+91 95570 22086", at: [28.9758283, 79.4281127], map: "ChIJxRFBnG9_oDkR9mZ50ZgTAd0" },
   ];
-  A.clock = (m) => { const x = Math.floor(m / 60) % 24, y = m % 60; return `${x % 12 || 12}${y ? ":" + String(y).padStart(2, "0") : ""} ${x < 12 ? "am" : "pm"}`; };
+  A.gymClock = (m) => { const x = Math.floor(m / 60) % 24, y = m % 60; return `${x % 12 || 12}${y ? ":" + String(y).padStart(2, "0") : ""} ${x < 12 ? "am" : "pm"}`; };
   // Open now, in India's time, whatever the phone's own time zone is.
   A.gymOpen = (g, now = Date.now()) => {
     if (!g.hours) return { known: false, open: false, say: "Timings not confirmed" };
     const d = new Date(now + 198e5), day = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes(), on = day && g.hours.find(([a, b]) => m >= a && m < b);
     if (g.sunday && (!day || (day === 6 && m >= g.hours[g.hours.length - 1][1]))) return { known: true, open: false, say: "Ask about Sunday" };
-    if (on && on[2]) return { known: true, open: true, say: `${on[2]} until ${A.clock(on[1])}` };
-    if (on) return { known: true, open: true, say: `Open until ${A.clock(on[1])}` };
-    const later = day && g.hours.find(([a]) => a > m); return { known: true, open: false, say: later ? `Opens at ${A.clock(later[0])}` : `Opens ${day === 6 ? "Monday" : "tomorrow"} at ${A.clock(g.hours[0][0])}` };
+    if (on && on[2]) return { known: true, open: true, say: `${on[2]} until ${A.gymClock(on[1])}` };
+    if (on) return { known: true, open: true, say: `Open until ${A.gymClock(on[1])}` };
+    const later = day && g.hours.find(([a]) => a > m); return { known: true, open: false, say: later ? `Opens at ${A.gymClock(later[0])}` : `Opens ${day === 6 ? "Monday" : "tomorrow"} at ${A.gymClock(g.hours[0][0])}` };
   };
   A.bodyFat = ({ sex, height, neck, waist, hip }) => {
     const L = Math.log10, v = [height, neck, waist, ...(sex === "w" ? [hip] : [])]; if (v.some((x) => !(x > 0))) return null; const r = sex === "w" ? waist + hip - neck : waist - neck; if (r <= 0) return null;
@@ -153,7 +153,7 @@
     };
     const places = () => {
       const l = A.GYMS.map((g) => [g, A.gymOpen(g)]).sort((x, y) => (!!y[0].who - !!x[0].who) || (y[1].open - x[1].open));
-      page("Gym", `${tabs("/places")}<p class="lead">${l.filter((x) => x[1].open).length || "No"} gyms open now near Pantnagar.</p>${l.map(([g, o]) => `<section class="pane gymp"><div class="gh"><div><h3>${g.name}</h3><small>${g.where}</small></div><span class="st ${o.open ? "on" : ""}">${o.say}</span></div>${g.who ? `<div class="who2">${g.who.map(([w, e, m]) => `<div><b>${w}</b><small>Morning</small><span>${m}</span><small>Evening</small><span>${e}</span></div>`).join("")}</div><p><b>To join:</b> ${g.join}</p><p class="hrs">${g.note} Timings told to us by students on 25 December 2026.</p>` : g.hours ? `<p class="hrs">Monday to Saturday, ${g.hours.map((x) => x.map(A.clock).join(" to ")).join(" and ")}. Closed on Sunday.</p>` : ""}${g.inside ? `<p>${g.inside}</p>` : ""}<div class="acts2">${g.tel ? `<a class="btn main" href="tel:${g.tel.replace(/\s/g, "")}">Call ${g.tel.replace("+91 ", "")}</a>` : ""}<a class="btn" href="https://www.google.com/maps/search/?api=1&query=${g.at.join()}&query_place_id=${g.map}" target="_blank" rel="noopener">Directions</a></div></section>`).join("")}
+      page("Gym", `${tabs("/places")}<p class="lead">${l.filter((x) => x[1].open).length || "No"} gyms open now near Pantnagar.</p>${l.map(([g, o]) => `<section class="pane gymp"><div class="gh"><div><h3>${g.name}</h3><small>${g.where}</small></div><span class="st ${o.open ? "on" : ""}">${o.say}</span></div>${g.who ? `<div class="who2">${g.who.map(([w, e, m]) => `<div><b>${w}</b><small>Morning</small><span>${m}</span><small>Evening</small><span>${e}</span></div>`).join("")}</div><p><b>To join:</b> ${g.join}</p><p class="hrs">${g.note} Timings told to us by students on 25 December 2026.</p>` : g.hours ? `<p class="hrs">Monday to Saturday, ${g.hours.map((x) => x.map(A.gymClock).join(" to ")).join(" and ")}. Closed on Sunday.</p>` : ""}${g.inside ? `<p>${g.inside}</p>` : ""}<div class="acts2">${g.tel ? `<a class="btn main" href="tel:${g.tel.replace(/\s/g, "")}">Call ${g.tel.replace("+91 ", "")}</a>` : ""}<a class="btn" href="https://www.google.com/maps/search/?api=1&query=${g.at.join()}&query_place_id=${g.map}" target="_blank" rel="noopener">Directions</a></div></section>`).join("")}
         <section class="pane"><h3>Before you pay</h3><p>Ask for the monthly fee, a trial day, which machines work, and whether there are hours for women.</p></section><section class="pane"><h3>Do you train here, or run a gym?</h3><p>Tell us the fees, the machines inside, and if the campus gym opens on Sunday. We add what we can confirm.</p><a class="btn" href="#feedback">Tell us</a></section><p class="dim">For the other gyms, timings and numbers are from their public Google Maps pages, seen on 25 December 2026. Call before you go.</p>`);
     };
     const videos = () => page("Gym videos", `${[...new Set(A.GYMTUBE.map((x) => x[3]))].map((g) => `<h2>${g}</h2><div class="tubes">${A.GYMTUBE.filter((x) => x[3] === g).map(tube).join("")}</div>`).join("")}<p class="dim">These videos belong to their makers and open on YouTube.</p>`, "#gym");
